@@ -2,8 +2,12 @@
 
 **Know tomorrow's air today.** Explainable, honest 72-hour air-quality forecasts for every official monitoring station in Delhi-NCR.
 
-> **Status: build phase B0 (foundation).** The design, decisions and data checks are done; the live pipeline arrives in B2.
-> No forecasts are published yet. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status: build phase B2 (live pipeline), since 12 Dec 2026.** Every hour the pipeline fetches all 56 stations,
+> weather and CAMS, makes baseline forecasts (persistence and raw CAMS, 72 h) and archives every input as issued.
+> The website (v0.1) and Aagahi's own ML model come next. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+>
+> Live data (public): [`mynkey/aagahi-live`](https://huggingface.co/datasets/mynkey/aagahi-live) ·
+> archive: [`mynkey/aagahi-data`](https://huggingface.co/datasets/mynkey/aagahi-data)
 
 ## What it does (v1 target)
 
@@ -46,7 +50,11 @@ uv sync --dev
 uv run pytest
 uv run aagahi check-config
 uv run aagahi aqi --pm25 180 --pm10 300    # AQI 346 · Very Poor · driven by pm25
+uv run aagahi run-hourly --no-upload        # full hourly job locally (needs OPENAQ_API_KEY)
 ```
+
+The hourly job runs on GitHub Actions ([`hourly.yml`](.github/workflows/hourly.yml)), started at minute 41 UTC by
+cron-job.org.
 
 ## Project documents
 
