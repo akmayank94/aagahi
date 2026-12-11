@@ -1,12 +1,11 @@
 name: hourly
 
-# The hourly forecast job (B2). Triggers:
-#  - workflow_dispatch: manual "Run workflow" button, and later cron-job.org (D-020, the reliable trigger);
-#  - schedule: GitHub's own cron as an interim backup (it can run late or skip under load).
+# The hourly forecast job (B2). Trigger: workflow_dispatch only.
+#  - cron-job.org calls the GitHub API at minute 41 UTC every hour (D-020; set up 12 Dec 2026);
+#  - the "Run workflow" button in the Actions tab runs it by hand.
+# GitHub's own `schedule` was removed: it skipped its first two slots on 12 Dec 2026 (OUTPUTS 3.2).
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "41 * * * *"
 
 permissions:
   contents: read

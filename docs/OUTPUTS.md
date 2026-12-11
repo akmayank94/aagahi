@@ -156,3 +156,9 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
   - (3) B2 acceptance needs 7 consecutive days.
   - (4) The arrival-time histogram and the ADS ↔ Open-Meteo CAMS parity test are still to do.
 
+### 3.2 cron-job.org trigger (12 Dec 2026, 01:47 IST)
+- **Setup:** cron-job.org job "Aagahi hourly", `41 * * * *` UTC, POST to the `workflow_dispatch` endpoint.
+  - Auth: a fine-grained GitHub token limited to `aagahi` with Actions read/write; expires 2027-12-11. **Renew it before then.**
+- **Test run:** HTTP **204 No Content** in 1.33 s, and it started hourly run #2 (run 48867249516), which succeeded in 2 min 32 s.
+- **GitHub's own `schedule` (minute 41):** no run at 19:41 or 20:41 UTC, the first two slots after it was added. That is the delay/skip behaviour D-020 predicted, so the `schedule` trigger was removed and cron-job.org is the only timer.
+
