@@ -135,3 +135,24 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
   - Example check: `aagahi aqi --pm25 180 --pm10 300` → AQI 346 · Very Poor (99/129 × (180−121) + 301 = 346.3 ✓).
 - **Not yet done:** the push to GitHub. Mayank creates an empty public repo `aagahi`, then Claude attaches and pushes it, or Mayank uploads the zip.
 
+---
+
+## Build phase B2 — live pipeline
+
+### 3.1 First live hourly run (12 Dec 2026, 00:51 IST · GitHub Actions run 48857258719, commit 96f00d3)
+- **Trigger:** manual dispatch. Total time 2 min 25 s. The job itself took about 50 s, most of it spent on rate-limited OpenAQ calls.
+- **OpenAQ:** all 56 configured stations matched to pm25/pm10 sensors (0 missing); 0 failed sensor calls; **2,032 hourly values** in the last 26 h.
+- **Cleaning:** duplicates 0, out of range 0, fillers 0, stuck runs 0 → 2,032 kept. All values passed the pandera contract.
+- **Data age:** latest hour starts 16:30 UTC; **171 min old at run time** (Nov measurement: 168.9 min, OUTPUTS §2.2). 56/56 stations reporting.
+- **Hour labels:** OpenAQ hours for Indian stations start at :30 UTC, which is the IST hour boundary. The forecast is issued on the UTC hour.
+- **Open-Meteo:** GFS (`gfs_seamless`) weather 6,720 rows and CAMS global 6,720 rows (56 stations × 120 h); both passed their contracts.
+- **Forecasts archived:** 15,768 rows, persistence + cams_raw, leads 1–72 h.
+  - CAMS is about 3 h short at the far end for some stations: the last hours of the Open-Meteo CAMS window are null and are dropped.
+- **Uploads:** archive to `mynkey/aagahi-data`, live JSON to `mynkey/aagahi-live` (the HF namespace is `mynkey`).
+- **Tests:** 28 offline tests, including an end-to-end run on fake responses and an OpenAQ-outage case; CI green.
+- **Open items:**
+  - (1) cron-job.org trigger (D-020); until it is set up, GitHub's schedule at minute 41 is the interim trigger.
+  - (2) A file-count plan: 5 files per hour is about 44k files a year, so a nightly compaction is needed (B4).
+  - (3) B2 acceptance needs 7 consecutive days.
+  - (4) The arrival-time histogram and the ADS ↔ Open-Meteo CAMS parity test are still to do.
+

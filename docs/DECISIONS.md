@@ -765,3 +765,4 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 | 2026-11-17 03:55 | Phase 7: repo skeleton B0 built (OUTPUTS §2.4). TERMS.md renamed to Aagahi, section E added. |
 | 2026-11-17 04:20 | Phase 8: project report skeleton created (Docs artifact). Foundation night complete except the GitHub push (waiting for the empty repo) and the Miro rebuild (next day). |
 | 2026-11-17 03:42 | Repo pushed to github.com/akmayank94/aagahi (3 commits); GitHub Actions CI green. B0 still open: HF repos, cron-job.org, secrets. Miro rebuild moved to 18 Nov (Mayank). |
+| 2026-12-12 00:55 | B2 v0 live: first hourly run OK (OUTPUTS §3.1): 56/56 stations, data age 171 min, archive + live JSON on HF (`mynkey/aagahi-data`, `mynkey/aagahi-live`). D-020 note: GitHub's own schedule (minute 41) runs as an interim trigger until cron-job.org is set up. Timeline note: about 4 weeks slipped (pause 17 Nov → 12 Dec); v0.1 now targets early Jan 2027. |
