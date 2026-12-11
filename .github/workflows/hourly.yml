@@ -1,0 +1,52 @@
+name: hourly
+
+# The hourly forecast job (B2). Triggers:
+#  - workflow_dispatch: manual "Run workflow" button, and later cron-job.org (D-020, the reliable trigger);
+#  - schedule: GitHub's own cron as an interim backup (it can run late or skip under load).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hourly
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked --no-dev
+      - name: Check secrets are present (names only, values never printed)
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          for n in OPENAQ_API_KEY HF_TOKEN; do
+            if [ -z "${!n}" ]; then echo "::error::secret $n is missing"; exit 1; else echo "$n present"; fi
+          done
+      - name: Run the hourly job
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: uv run aagahi run-hourly --upload --out build/run
+      - name: Keep this run's files for debugging
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ github.run_id }}
+          path: pipeline/build/run
+          retention-days: 3
+          if-no-files-found: ignore
