@@ -79,17 +79,22 @@ def check_filename(filename: str, year: int, cpcb_id: str) -> str:
 # ---------- browser steps ----------
 
 
-def wait_for_captcha(page, echo: Callable[[str], None]) -> None:
-    box = page.get_by_role("textbox", name="Enter captcha")
-    try:
-        visible = box.is_visible(timeout=3000)
-    except Exception:  # noqa: BLE001
-        visible = False
-    if visible:
+def wait_for_form(page, echo: Callable[[str], None]) -> None:
+    """Wait until the form is usable: first the captcha OR the dropdowns appear; if it is the captcha, wait
+    (up to 15 min) for a person to solve it; then wait for all three dropdowns.
+
+    (Fix 12 Dec 2026: the first version checked for the captcha before the page had loaded, saw nothing,
+    and looked for dropdowns that only appear after the captcha.)
+    """
+    captcha = page.get_by_role("textbox", name="Enter captcha")
+    dropdown = page.locator("ng-select")
+    captcha.or_(dropdown).first.wait_for(state="visible", timeout=90000)
+    if captcha.count() and captcha.first.is_visible():
         echo(">>> Please type the captcha in the browser window and click Verify. Waiting...")
-        box.wait_for(state="hidden", timeout=CAPTCHA_WAIT_MS)
+        captcha.first.wait_for(state="hidden", timeout=CAPTCHA_WAIT_MS)
         echo(">>> Captcha done, continuing.")
-        time.sleep(1)
+    dropdown.nth(2).wait_for(state="visible", timeout=60000)
+    time.sleep(1)
 
 
 def choose(page, index: int, target: str) -> str:
@@ -167,7 +172,7 @@ def run_web_backfill(
         browser = pw.chromium.launch(headless=False)
         page = browser.new_context(accept_downloads=True).new_page()
         page.goto(URL, timeout=90000)
-        wait_for_captcha(page, echo)
+        wait_for_form(page, echo)
         current = (None, None)
 
         for n, st in enumerate(stations, start=1):
@@ -178,7 +183,7 @@ def run_web_backfill(
             echo(f"[{n}/{len(stations)}] {st.cpcb_name}: years {todo[0]}-{todo[-1]}")
             for attempt in (1, 2):
                 try:
-                    wait_for_captcha(page, echo)
+                    wait_for_form(page, echo)
                     if current != (st.cpcb_state, st.cpcb_city):
                         choose(page, 0, st.cpcb_state)
                         choose(page, 1, st.cpcb_city)
