@@ -217,3 +217,25 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
   - CAMS raw (as issued, ADS archive) is still to be scored before D-006 is frozen.
   - The 2025–26 winter (final test) was **not** touched. Test-run counter still 0.
 
+### 3.6 CAMS as issued: validation-winter score (13 Dec 2026, runs 49011082846 + 49012632763)
+- **ADS download:** 8 requests × 15 days, 00 UTC runs 2024-11-01 → 2025-02-28, leads 0–120 h / 3 h, PM2.5 + PM10, box N29.6 W76.4 S27.8 E78.0. About 0.1 MB per request; whole job ≈ 12 min including queues.
+  - Bilinear to 55 stations, kg/m³ → µg/m³.
+  - Saved to `aagahi-data/processed/cams_ads_stations_2024-11-01_2025-02-28.parquet`.
+- **Alignment:** CAMS value at :00 UTC compared with the CPCB hour that starts at :30 UTC.
+- **Per-lead table is misleading on its own:** each lead of a 00 UTC run is a fixed time of day (lead 36 = 17:30 IST, the cleanest hour: MAE 48.6). The fair score pools leads h+12 … h+33, i.e. every issue hour of the day, assuming a run is usable from run + 12 h (**assumption, to verify**).
+- **CAMS raw is biased low by about 62 µg/m³** (CAMS mean ≈ 100 vs observed ≈ 160, about −40%) at every horizon.
+- **Fair comparison, hourly PM2.5 MAE µg/m³ (validation winter):**
+
+| horizon | best simple baseline (§3.5) | CAMS raw | **CAMS × 7-day station ratio** | ratio bias |
+|---|---|---|---|---|
+| 6 h | 60.8 (diurnal) | 75.6 | **59.0** | −0.9 |
+| 12 h | 60.8 (diurnal) | 75.7 | **60.1** | −1.2 |
+| 24 h | 70.2 (persistence) | 76.2 | **61.7** | −2.5 |
+| 48 h | 75.9 (diurnal) | 77.5 | **65.5** | −2.5 |
+| 72 h | 81.0 (diurnal) | 77.9 | **68.0** | −3.5 |
+
+- **CAMS × ratio:** each station's ratio Σobs/ΣCAMS over the previous 7 runs (leads 0–21 h only, so no look-ahead), clipped 0.5–4.
+  - It beats every simple baseline at every horizon: −12% at 24 h, −14% at 48 h, −16% at 72 h vs the best simple one. Bias is near 0.
+- **Raw CAMS is worse than "latest reading" up to 48 h.**
+- **Caveat:** CAMS rows are 3-hourly valid times with a ratio available (n ≈ 42–43 k per horizon); the simple baselines use every hour. Same winter, different but overlapping samples. B3 re-scores everything on one common sample.
+

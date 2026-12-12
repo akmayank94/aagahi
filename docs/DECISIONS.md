@@ -717,6 +717,20 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 
 **Why C:** P1 users decide in seconds ("can my child play outside?"), so sentence-first beats number-first. Trust is carried by the Scoreboard and About screens (borrowing B's tone) rather than by the whole look.
 
+### D-032 — v0.1 headline forecast = CAMS × 7-day station ratio (not raw CAMS) · PROPOSED 2026-12-13
+**Evidence (OUTPUTS §3.6):** raw CAMS under-predicts Delhi by about 40% (bias −62 µg/m³) and is worse than "latest reading" up to 48 h. Scaled by each station's obs/CAMS ratio over the previous 7 days, it has near-zero bias and the lowest error of all baselines at every horizon (24 h: 61.7 vs 70.2 best simple, 76.2 raw).
+**Proposal:** v0.1 shows "CAMS adjusted to this station's recent readings", labelled as a baseline, not Aagahi's model. Raw CAMS stays in the archive and on the scoreboard.
+**Live version:** ratio from the last 7 days of OpenAQ hourly vs Open-Meteo CAMS (`past_days=7`). Same idea as the validation version, a slightly different source (parity checked once 7 days of our own archive exist).
+**Why not raw CAMS (as D-030 said):** it would show "Poor" on many "Very Poor" days. That is misleading for P1 users, and the measured fix costs nothing.
+
+### D-006 freeze (M1 part) · PROPOSED 2026-12-13
+- **Strongest baseline = CAMS × ratio.** M1 for the B3 model, measured once on the held-out 2025–26 winter with the baselines re-scored on that same winter and sample:
+  1. lower MAE than the best baseline at **every** horizon 6/12/24/48/72 h;
+  2. at **24 h, ≥ 10% lower MAE than CAMS × ratio**, bootstrap 95% interval of the difference excluding 0.
+- (On validation numbers, 10% means ≤ 55.5 µg/m³ at 24 h.)
+- The old draft "≥ 15% better than raw CAMS" is dropped: the ratio correction alone already does that, so it would be too easy.
+- M2 (severe days) and M3 (calibration) are frozen after the daily/category baselines are computed (next B1 job).
+
 ---
 
 ## 2. Roadmap — foundation night (17 Nov 2026)
@@ -769,3 +783,4 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 | 2026-12-12 01:55 | D-020 done: cron-job.org is the hourly trigger (minute 41 UTC); test HTTP 204. GitHub's `schedule` removed after it skipped its first two slots (OUTPUTS §3.2). Token expires 2027-12-11. |
 | 2026-12-12 10:40 | D-011 amendment: CPCB history via the plain `file-path` / `download-excel-file` JSON endpoints (no login, no decryption), run from a laptop in India; crosswalk 55/56; CPCB coordinates win over OpenAQ where they differ > 0.5 km (T-19); PM aggregated to hourly before cleaning (T-20). OUTPUTS §3.3. |
 | 2026-12-12 11:30 | B1 history: 487 CPCB station-years on HF (431 MB), 4.24 M hourly rows; training from 2018 (2017 median coverage 45%); CPCB and OpenAQ share the clock; baseline MAE on the validation winter recorded (OUTPUTS §3.5). D-006 freeze waits for the CAMS-as-issued score. |
+| 2026-12-13 01:20 | CAMS as issued scored on the validation winter (OUTPUTS §3.6): raw −40% bias; CAMS × 7-day ratio is the best baseline. D-032 (v0.1 headline) and the D-006 M1 freeze PROPOSED, waiting for Mayank. |
