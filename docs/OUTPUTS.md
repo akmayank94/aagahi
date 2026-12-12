@@ -187,3 +187,33 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
 - **Selectors** from two codegen recordings: 3 `ng-select` dropdowns with a "Search..." box, `role=option` items, Submit button, row buttons `arrow_downward`.
   - Website station names differ in spacing from CPCB's own directory ("Sector-125, Noida - UPPCB" vs "Sector - 125, Noida - UPPCB"), so options are matched after normalising.
 
+### 3.5 CPCB history archive + B1 history report (12 Dec 2026)
+- **Download (Mayank's laptop, `backfill-cpcb-web`, 10:25–10:55 IST):** 55 stations × 2017–2026 → **487 files ok, 62 no_file, 0 errors**.
+  - no_file = stations that did not exist yet: Cantonment, Commonwealth Sports Complex, IGNOU, JNU, Talkatora Garden, Ved Vihar-Loni (2026 only); IIT Delhi (2025–26).
+  - 2026 files: 33,120 rows (to ~11 Dec 2026).
+- **Upload:** 488 files, **431 MB** → `mynkey/aagahi-data/raw/cpcb_15min/` (parquet + manifest.csv).
+- **History job (GitHub Actions run 48938037794, commit 344b806, 70 s):** **4,240,608 hourly rows** (15-min means per IST hour).
+  - **Hourly cleaning, PM2.5:** out of range 44, fillers (985/999/1000) 366, stuck runs ≥ 6 h **7,235**, kept **3,420,473**.
+  - **Hourly cleaning, PM10:** out of range 10, fillers 374, stuck 4,509, kept 3,323,424.
+- **PM2.5 coverage (% of hours valid):**
+  - Median per year: 2017 45% (21 stations), 2018 90% (39), 2019–2025 95–96% (44–49 stations), 2026 90% (55).
+  - Station-years ≥ 75%: 2017 5/21; 2018 31/39; 2019 41/44; 2025 46/49.
+  - 28 station-years < 50%: mostly 2017, plus Chandni Chowk 2020/23/24, Lodhi Road IITM 2020/23/26, NISE Gwal Pahari 2024, Teri Gram 2025, Sector 30 Faridabad 2025.
+  - **→ training uses 2018 onward** (2017 too sparse).
+- **Timestamp check (CPCB hourly vs our live OpenAQ archive, 11–12 Dec 2026, PM2.5):** best shift **0 h** (MAE 4.81 µg/m³ over 1,054 pairs) vs 13.4 at −1 h and 20.2 at +1 h, so **the same clock** (CPCB label = start of the IST hour = OpenAQ period start).
+  - Only 13% of pairs agree within 0.5 µg/m³: the live OpenAQ hourly value and the archived CPCB value differ by ~5 µg/m³ on average (T-21).
+- **Baselines, validation winter 2024-11-01 → 2025-02-28, hourly PM2.5, MAE µg/m³, 3-h data delay:**
+
+| lead | persistence | diurnal (same hour, latest usable day) | weekly |
+|---|---|---|---|
+| 1 h | **52.4** | 60.8 | 89.6 |
+| 6 h | 72.0 | **60.8** | 89.6 |
+| 12 h | 77.3 | **60.8** | 89.6 |
+| 24 h | **70.2** | 71.2 | 89.6 |
+| 48 h | 78.0 | **75.9** | 89.6 |
+| 72 h | 82.3 | **81.0** | 89.6 |
+
+  - Best simple baseline per lead: 52.4 / 60.8 / 60.8 / 70.2 / 75.9 / 81.0.
+  - CAMS raw (as issued, ADS archive) is still to be scored before D-006 is frozen.
+  - The 2025–26 winter (final test) was **not** touched. Test-run counter still 0.
+
