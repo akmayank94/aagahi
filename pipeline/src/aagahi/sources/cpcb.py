@@ -31,6 +31,24 @@ log = logging.getLogger(__name__)
 BASE = "https://airquality.cpcb.gov.in"
 FILE_PATH_URL = f"{BASE}/caaqms-common/dataRepository/file-path"
 DOWNLOAD_URL = f"{BASE}/caaqms-common/dataRepository/download-excel-file"
+
+
+def download_candidates(filepath: str) -> list[tuple[str, dict | None]]:
+    """Ways CPCB has served repository files (12 Dec 2026: the plain JSON download gave HTTP 404 from India).
+
+    Tried in order by `probe`; the first one that returns a CSV is used for the whole backfill.
+    """
+    rel = filepath.lstrip("/")
+    return [
+        (DOWNLOAD_URL, {"file_name": filepath}),
+        (DOWNLOAD_URL, {"file_name": rel}),
+        (f"{BASE}/caaqms-common/dataRepository/download-file", {"file_name": filepath}),
+        (f"{BASE}/dataRepository/download_file", {"file_name": rel}),  # legacy (Vonter fetch.py)
+        (f"{BASE}/{rel}", None),  # static file under the site root
+        (f"{BASE}/caaqms-common/{rel}", None),
+    ]
+
+
 JSON_HEADERS = {"Content-Type": "application/json", "Accept": "application/json"}
 IST = "Asia/Kolkata"
 
@@ -101,9 +119,10 @@ def file_entries(session: requests.Session, station: Station, year: int, frequen
     return [e for e in data.get("data") or [] if isinstance(e, dict) and e.get("filepath")]
 
 
-def download(session: requests.Session, filepath: str) -> bytes:
+def download(session: requests.Session, filepath: str, way: int = 0) -> bytes:
+    url, params = download_candidates(filepath)[way]
     try:
-        r = session.get(DOWNLOAD_URL, params={"file_name": filepath}, headers=JSON_HEADERS, timeout=(10, 300))
+        r = session.get(url, params=params, headers=JSON_HEADERS, timeout=(10, 300))
     except requests.RequestException as e:
         raise SourceError(f"download: {type(e).__name__}: {e}") from e
     if r.status_code != 200:

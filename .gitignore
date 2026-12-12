@@ -14,6 +14,7 @@ data/
 *.nc
 *.zip
 *.csv
+!pipeline/tests/fixtures/*.csv
 models/
 artifacts/
 

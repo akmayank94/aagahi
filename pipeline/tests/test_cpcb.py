@@ -99,3 +99,22 @@ def test_parse_years():
     assert backfill.parse_years("2017-2019") == [2017, 2018, 2019]
     assert backfill.parse_years("2024") == [2024]
     assert backfill.parse_years("2019,2024") == [2019, 2024]
+
+
+def test_probe_finds_the_working_download_way(monkeypatch):
+    class OnlyStatic(FakeSession):
+        def get(self, url, params=None, headers=None, timeout=None):
+            if params is None and url.endswith("/Raw_data/15Min/2024/site_301_15Min.csv"):
+                return FakeResponse(200, content=SAMPLE)
+            return FakeResponse(404, content=b'{"status":404}')
+
+        def post(self, url, json=None, headers=None, timeout=None):
+            return FakeResponse(
+                200, {"status": "success", "data": [{"filepath": "/Raw_data/15Min/2024/site_301_15Min.csv"}]}
+            )
+
+    monkeypatch.setattr(cpcb, "session", lambda: OnlyStatic(set()))
+    monkeypatch.setattr(backfill.time, "sleep", lambda s: None)
+    lines = []
+    assert backfill.probe(CFG, ANAND.id, 2024, echo=lines.append) == 4
+    assert lines[-1] == "   => use --way 4"

@@ -44,6 +44,7 @@ def run_backfill(
     keep_csv: bool = False,
     pause_s: float = 1.0,
     echo: Callable[[str], None] = print,
+    way: int = 0,
 ) -> dict[str, int]:
     stations: list[Station] = [s for s in cfg.stations if s.cpcb_id and (not only or s.id in only)]
     out.mkdir(parents=True, exist_ok=True)
@@ -81,7 +82,7 @@ def run_backfill(
                 else:
                     row["filepath"] = entries[0]["filepath"]
                     time.sleep(pause_s)
-                    content = cpcb.download(sess, row["filepath"])
+                    content = cpcb.download(sess, row["filepath"], way)
                     row["bytes"] = len(content)
                     df = cpcb.parse_raw_csv(content, st.id)
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -104,8 +105,11 @@ def run_backfill(
     return counts
 
 
-def probe(cfg: CityConfig, station_id: str, year: int, echo: Callable[[str], None] = print) -> bool:
-    """One station-year, printing every step. Run this first on a new machine or when CPCB changes."""
+def probe(cfg: CityConfig, station_id: str, year: int, echo: Callable[[str], None] = print) -> int | None:
+    """One station-year, printing every step. Returns the index of the download way that works, or None.
+
+    Run this first on a new machine or whenever CPCB changes its site.
+    """
     st = next(s for s in cfg.stations if s.id == station_id)
     sess = cpcb.session()
     payload = cpcb.payload_for(st, year)
@@ -114,17 +118,26 @@ def probe(cfg: CityConfig, station_id: str, year: int, echo: Callable[[str], Non
         entries = cpcb.file_entries(sess, st, year)
     except SourceError as e:
         echo(f"   FAILED: {e}")
-        return False
+        return None
     echo(f"   answer: {len(entries)} file(s): {entries[:2]}")
     if not entries:
-        return False
-    echo(f"2. GET {cpcb.DOWNLOAD_URL}?file_name={entries[0]['filepath']}")
-    try:
-        content = cpcb.download(sess, entries[0]["filepath"])
-    except SourceError as e:
-        echo(f"   FAILED: {e}")
-        return False
-    df = cpcb.parse_raw_csv(content, st.id)
-    echo(f"   OK: {len(content) / 1e6:.1f} MB, {df.height} rows, {df['time_ist'].min()} -> {df['time_ist'].max()}")
-    echo(f"   PM2.5 non-empty: {df['pm25'].is_not_null().sum()} of {df.height}")
-    return True
+        return None
+    fp = entries[0]["filepath"]
+    echo("2. Download, trying each known way:")
+    for way, (url, params) in enumerate(cpcb.download_candidates(fp)):
+        echo(f"   way {way}: GET {url}" + (f" ?file_name={params['file_name']}" if params else ""))
+        try:
+            content = cpcb.download(sess, fp, way)
+        except SourceError as e:
+            echo(f"      no: {str(e)[:160]}")
+            time.sleep(1)
+            continue
+        df = cpcb.parse_raw_csv(content, st.id)
+        echo(
+            f"      OK: {len(content) / 1e6:.1f} MB, {df.height} rows, {df['time_ist'].min()} -> {df['time_ist'].max()}"
+        )
+        echo(f"      PM2.5 non-empty: {df['pm25'].is_not_null().sum()} of {df.height}")
+        echo(f"   => use --way {way}")
+        return way
+    echo("   None of the known ways worked (send this output to Claude).")
+    return None

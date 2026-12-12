@@ -70,6 +70,7 @@ def backfill_cpcb_cmd(
     keep_csv: bool = typer.Option(False, help="Also keep the original CSVs (about 3.5 MB each)"),
     probe: bool = typer.Option(False, help="Test one station-year step by step, download nothing else"),
     upload: bool = typer.Option(False, "--upload/--no-upload", help="Upload parquet + manifest to aagahi-data"),
+    way: int = typer.Option(0, help="Download way found by --probe"),
     city: str = "delhi-ncr",
 ) -> None:
     """B1: download CPCB raw 15-minute history (run on a laptop in India: CPCB blocks foreign IPs)."""
@@ -81,9 +82,11 @@ def backfill_cpcb_cmd(
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     cfg = load_city(city)
     if probe:
-        ok = run_probe(cfg, (station or ["anand-vihar-new-delhi-dpcc"])[0], parse_years(years)[-1], echo=typer.echo)
-        raise typer.Exit(code=0 if ok else 1)
-    counts = run_backfill(cfg, parse_years(years), out, only=station or None, keep_csv=keep_csv, echo=typer.echo)
+        found = run_probe(cfg, (station or ["anand-vihar-new-delhi-dpcc"])[0], parse_years(years)[-1], echo=typer.echo)
+        raise typer.Exit(code=0 if found is not None else 1)
+    counts = run_backfill(
+        cfg, parse_years(years), out, only=station or None, keep_csv=keep_csv, echo=typer.echo, way=way
+    )
     typer.echo(f"done: {counts}")
     if upload:
         repo = hf_upload(
