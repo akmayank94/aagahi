@@ -168,5 +168,66 @@ def history(
         typer.echo("uploaded processed/ and reports/b1/ to aagahi-data")
 
 
+@app.command("cams-history")
+def cams_history(
+    start: str = typer.Option("2024-11-01", help="First run date (UTC)"),
+    end: str = typer.Option("2025-02-28", help="Last run date (UTC)"),
+    chunk_days: int = typer.Option(15, help="Days per ADS request"),
+    work: Path = typer.Option(Path("build/cams"), help="Local working folder"),
+    upload: bool = typer.Option(False, "--upload/--no-upload", help="Upload station CAMS + report to aagahi-data"),
+    city: str = "delhi-ncr",
+) -> None:
+    """B1: download CAMS forecasts as issued (Copernicus ADS) and score them on the validation winter."""
+    from datetime import date
+
+    import polars as pl
+
+    from aagahi import history as h
+    from aagahi.sources import cams_ads
+    from aagahi.storage import DATA_REPO, download
+    from aagahi.storage import upload as hf_upload
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    cfg = load_city(city)
+    raw_dir, out = work / "zip", work / "out"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    frames = []
+    for a, b in cams_ads.chunks(date.fromisoformat(start), date.fromisoformat(end), chunk_days):
+        z = raw_dir / f"cams_{a}_{b}.zip"
+        if not z.exists():
+            typer.echo(f"ADS request {a}..{b}")
+            cams_ads.retrieve(a, b, z)
+        frames.append(cams_ads.to_station_frame(z, cfg))
+        typer.echo(f"  {a}..{b}: {z.stat().st_size / 1e6:.1f} MB, {frames[-1].height} station rows")
+    cams = pl.concat(frames)
+    (out / "processed").mkdir(parents=True, exist_ok=True)
+    (out / "reports/b1").mkdir(parents=True, exist_ok=True)
+    cams.write_parquet(out / f"processed/cams_ads_stations_{start}_{end}.parquet", compression="zstd")
+
+    src = download(DATA_REPO, work / "src", ["processed/cpcb_hourly_clean.parquet"])
+    clean = pl.read_parquet(src / "processed/cpcb_hourly_clean.parquet")
+    scores = h.score_cams(cams, clean)
+    scores.write_csv(out / "reports/b1/cams_validation.csv")
+    md = [
+        "# CAMS raw (as issued) vs CPCB hourly PM2.5, validation winter",
+        "",
+        f"Runs {start}..{end}, 00 UTC; usable from run + {h.CAMS_AVAILABLE_AFTER_H} h (assumption).",
+        "",
+        "| CAMS lead (h) | op lead (h) | n | MAE | bias | obs mean | CAMS mean |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    md += [
+        f"| {r['lead_h']} | {r['op_lead_h']} | {r['n']} | {r['mae']} | {r['bias']} | {r['obs_mean']} | "
+        f"{r['cams_mean']} |"
+        for r in scores.iter_rows(named=True)
+    ]
+    report = "\n".join(md) + "\n"
+    (out / "reports/b1/cams_validation.md").write_text(report, encoding="utf-8")
+    typer.echo(report)
+    if upload:
+        hf_upload(out, DATA_REPO, f"B1: CAMS as issued {start}..{end} + validation score")
+        typer.echo("uploaded")
+
+
 if __name__ == "__main__":
     app()

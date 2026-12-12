@@ -1,0 +1,54 @@
+name: cams-history
+
+# B1: CAMS global forecasts AS ISSUED from the Copernicus ADS -> per-station values -> scored on the
+# validation winter (2024-11-01 .. 2025-02-28). Manual; ADS queues can be slow.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First run date (UTC)
+        default: "2024-11-01"
+      end:
+        description: Last run date (UTC)
+        default: "2025-02-28"
+      chunk_days:
+        description: Days per ADS request
+        default: "15"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked --no-dev --group cams
+      - name: Check secrets are present (names only)
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          for n in CDSAPI_URL CDSAPI_KEY HF_TOKEN; do
+            if [ -z "${!n}" ]; then echo "::error::secret $n is missing"; exit 1; else echo "$n present"; fi
+          done
+      - name: Download CAMS as issued and score it
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >-
+          uv run aagahi cams-history --upload
+          --start "${{ inputs.start }}" --end "${{ inputs.end }}" --chunk-days "${{ inputs.chunk_days }}"
+      - name: Job summary
+        if: success()
+        run: cat build/cams/out/reports/b1/cams_validation.md >> "$GITHUB_STEP_SUMMARY"

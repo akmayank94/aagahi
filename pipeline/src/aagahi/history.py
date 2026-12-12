@@ -189,3 +189,32 @@ def report_markdown(cov: pl.DataFrame, counts: dict, ts: list[dict], scores: pl.
             f"| {r['station_id']} | " + " | ".join("" if r[y] is None else f"{r[y]:.0f}" for y in years) + " |"
         )
     return "\n".join(lines) + "\n"
+
+
+CAMS_AVAILABLE_AFTER_H = 12  # assumption: a 00 UTC CAMS run is usable from 12 UTC (to verify; conservative)
+
+
+def score_cams(cams: pl.DataFrame, clean: pl.DataFrame, window=VALIDATION, avail_h: int = CAMS_AVAILABLE_AFTER_H):
+    """MAE and mean bias of raw CAMS PM2.5 (as issued) against CPCB hourly PM2.5 on the validation window.
+
+    CAMS values are instantaneous at :00 UTC; CPCB hours start at :30 UTC (IST hours), so a CAMS value at
+    18:00 UTC is compared with the CPCB hour 17:30-18:30 UTC. `op_lead_h` = hours ahead of the moment the run
+    could actually be used (run time + avail_h), comparable to the leads of the other baselines.
+    """
+    obs = clean.filter(pl.col("pollutant") == "pm25").select("station_id", "time_utc", pl.col("value").alias("obs"))
+    j = cams.with_columns((pl.col("valid_utc") - pl.duration(minutes=30)).alias("time_utc")).join(
+        obs, on=["station_id", "time_utc"]
+    )
+    d = pl.col("valid_utc").dt.convert_time_zone(IST).dt.date()
+    j = j.filter(d.is_between(*window)).with_columns((pl.col("lead_h") - avail_h).alias("op_lead_h"))
+    return (
+        j.group_by("lead_h", "op_lead_h")
+        .agg(
+            pl.len().alias("n"),
+            (pl.col("cams_pm25") - pl.col("obs")).abs().mean().round(1).alias("mae"),
+            (pl.col("cams_pm25") - pl.col("obs")).mean().round(1).alias("bias"),
+            pl.col("obs").mean().round(1).alias("obs_mean"),
+            pl.col("cams_pm25").mean().round(1).alias("cams_mean"),
+        )
+        .sort("lead_h")
+    )

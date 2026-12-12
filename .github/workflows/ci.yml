@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: true
-      - run: uv sync --dev --locked
+      - run: uv sync --dev --group cams --locked
       - name: Lint
         run: uv run ruff check .
       - name: Format check
