@@ -47,17 +47,26 @@ def write_archive(frames: dict[str, pl.DataFrame | None], issued: datetime, root
     return written
 
 
-def upload(local_dir: Path, repo: str, message: str) -> str:
-    """Upload a folder to <namespace>/<repo> (dataset). Creates the repo if missing. Returns the repo id."""
+def upload(
+    local_dir: Path, repo: str, message: str, path_in_repo: str = "", allow_patterns: list[str] | None = None
+) -> str:
+    """Upload a folder to <namespace>/<repo> (dataset). Creates the repo if missing. Returns the repo id.
+
+    The token comes from HF_TOKEN, or else from a saved `hf auth login` on this machine.
+    """
     from huggingface_hub import HfApi
 
-    token = os.environ.get("HF_TOKEN")
-    if not token:
-        raise RuntimeError("HF_TOKEN is not set")
-    api = HfApi(token=token)
+    api = HfApi(token=os.environ.get("HF_TOKEN") or None)
     ns = os.environ.get("AAGAHI_HF_NAMESPACE") or api.whoami()["name"]
     repo_id = f"{ns}/{repo}"
     api.create_repo(repo_id, repo_type="dataset", exist_ok=True)
-    api.upload_folder(folder_path=str(local_dir), repo_id=repo_id, repo_type="dataset", commit_message=message)
+    api.upload_folder(
+        folder_path=str(local_dir),
+        repo_id=repo_id,
+        repo_type="dataset",
+        path_in_repo=path_in_repo,
+        allow_patterns=allow_patterns,
+        commit_message=message,
+    )
     log.info("uploaded %s -> %s", local_dir, repo_id)
     return repo_id

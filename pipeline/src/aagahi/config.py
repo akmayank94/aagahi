@@ -25,6 +25,9 @@ class Station:
     lon: float
     openaq_id: int | None
     cpcb_id: str | None
+    cpcb_name: str | None = None  # CPCB directory spelling, needed for the data-repository API
+    cpcb_city: str | None = None
+    cpcb_state: str | None = None
 
 
 @dataclass(frozen=True)

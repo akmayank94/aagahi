@@ -62,5 +62,39 @@ def run_hourly_cmd(
         raise typer.Exit(code=1)
 
 
+@app.command("backfill-cpcb")
+def backfill_cpcb_cmd(
+    years: str = typer.Option("2017-2026", help="Years, e.g. 2017-2026 or 2024 or 2019,2024"),
+    out: Path = typer.Option(Path("data/cpcb"), help="Local folder for the downloaded files"),
+    station: list[str] = typer.Option(None, help="Only these station ids (repeatable); default: all"),
+    keep_csv: bool = typer.Option(False, help="Also keep the original CSVs (about 3.5 MB each)"),
+    probe: bool = typer.Option(False, help="Test one station-year step by step, download nothing else"),
+    upload: bool = typer.Option(False, "--upload/--no-upload", help="Upload parquet + manifest to aagahi-data"),
+    city: str = "delhi-ncr",
+) -> None:
+    """B1: download CPCB raw 15-minute history (run on a laptop in India: CPCB blocks foreign IPs)."""
+    from aagahi.backfill import parse_years, run_backfill
+    from aagahi.backfill import probe as run_probe
+    from aagahi.storage import DATA_REPO
+    from aagahi.storage import upload as hf_upload
+
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    cfg = load_city(city)
+    if probe:
+        ok = run_probe(cfg, (station or ["anand-vihar-new-delhi-dpcc"])[0], parse_years(years)[-1], echo=typer.echo)
+        raise typer.Exit(code=0 if ok else 1)
+    counts = run_backfill(cfg, parse_years(years), out, only=station or None, keep_csv=keep_csv, echo=typer.echo)
+    typer.echo(f"done: {counts}")
+    if upload:
+        repo = hf_upload(
+            out,
+            DATA_REPO,
+            f"CPCB 15-min history {years}",
+            path_in_repo="raw/cpcb_15min",
+            allow_patterns=["parquet/**", "manifest.csv"],
+        )
+        typer.echo(f"uploaded to {repo}/raw/cpcb_15min")
+
+
 if __name__ == "__main__":
     app()

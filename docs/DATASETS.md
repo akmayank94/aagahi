@@ -9,7 +9,7 @@ Last updated: 17 Nov 2026 03:05, after all Phase 2 tests (OUTPUTS §2.1–2.3).
 ## 0. Status
 | Source | Status | One-line result |
 |---|---|---|
-| S1 CPCB repository | **REACHABLE FROM INDIA ONLY; ENDPOINT MOVED** | Singapore cloud = timeout; Indian home IP = instant HTTP 404 on the old endpoint → rediscover in B1 |
+| S1 CPCB repository | **REACHABLE FROM INDIA ONLY · NEW ENDPOINT FOUND (12 Dec 2026)** | The website uses encrypted `service.php` + `download-excel-fileEnc` (CryptoJS AES). Plain JSON twins work without login: POST `/caaqms-common/dataRepository/file-path`, GET `/caaqms-common/dataRepository/download-excel-file` (from vayuayan 0.3.0, MIT). Raw 15-min CSV, one per station-year (OUTPUTS §3.3) |
 | S2 / S3 mirrors | VERIFIED | Hourly AQI 2017–2023 measured; 15-minute files 2024–25 listed |
 | S4 OpenAQ | **VERIFIED** | Works from cloud; 56 active agency stations ≤ 25 km; CPCB data about 2 h 50 min old on arrival |
 | S7 Open-Meteo live | VERIFIED | Mixing height 100% |
@@ -173,6 +173,8 @@ Last updated: 17 Nov 2026 03:05, after all Phase 2 tests (OUTPUTS §2.1–2.3).
 | T-16 | **OpenAQ metadata is unreliable:** `isMonitor` is False for 8 active agency stations; 2 locations lack `datetimeLast`. | T4a2 | Real stations dropped or wrong ones kept. | Classify by agency suffix + crosswalk (D-011) |
 | T-17 | **Undocumented endpoints move:** the CPCB repository path used by an open-source downloader now returns 404. | T1 (laptop) | The history download silently breaks. | Rediscover from DevTools evidence; fallback mirrors; SHA-256 per file (D-011 amendment) |
 | T-18 | **"Historical forecast" ≠ "forecast as issued at lead N":** the stitched archive is short-lead (more accurate than a real 48-h forecast); lead-exact data exists only from Nov 2024 for most variables. | T2c | Test scores look better than the live product will be. | Test-honesty rule: training may use stitched data, every reported score uses lead-exact inputs (D-012 amendment) |
+| T-19 | **OpenAQ coordinates can be wrong:** North Campus DU is 6.5 km off in OpenAQ; Pusa DPCC and Pusa IMD share one point. Weather and CAMS are fetched at the station's coordinates, so a wrong point gives wrong inputs. | CPCB directory coordinates are used where the two differ by > 0.5 km (5 stations, `configs/delhi-ncr.yaml`) |
+| T-20 | **PM is hourly inside 15-min files:** the four 15-min PM values of an hour are usually identical (4,202 of 6,321 complete hours, Anand Vihar 2024). Treating them as 4 independent readings overstates the data, and the stuck-sensor rule would flag them. | Aggregate to hourly means first; apply the stuck rule on hourly data only |
 
 ---
 

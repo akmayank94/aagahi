@@ -162,3 +162,20 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
 - **Test run:** HTTP **204 No Content** in 1.33 s, and it started hourly run #2 (run 48867249516), which succeeded in 2 min 32 s.
 - **GitHub's own `schedule` (minute 41):** no run at 19:41 or 20:41 UTC, the first two slots after it was added. That is the delay/skip behaviour D-020 predicted, so the `schedule` trigger was removed and cron-job.org is the only timer.
 
+### 3.3 CPCB history access + crosswalk (12 Dec 2026, 09:50–10:40 IST)
+- **DevTools capture (Mayank's laptop, Indian IP):** the CAAQMS Data Repository page calls `insight_proxy_api_v2_0/service.php` (POST) 8 times, plus `caaqms-common/dataRepository/download-excel-fileEnc?file_name=…` (GET).
+  - All bodies are CryptoJS AES with a passphrase (prefix `U2FsdGVkX1`).
+  - The HAR held only Fetch/XHR entries, so the JS bundle with the key was not captured. We did not need it.
+- **Plain endpoints:** vayuayan 0.3.0 (MIT, saketlab) calls unencrypted twins: `file-path` (POST JSON `{station_id, station_name, state, city, year, frequency, dataType}`) and `download-excel-file?file_name=<filepath>` (GET).
+  - Its code says no token is needed for these two. Not yet tested from India (next step: `aagahi backfill-cpcb --probe`).
+- **Sample file:** `Raw_Data_2024_site_301_anand_vihar_delhi_dpcc_15M_3.csv`, 3.67 MB, CSV (not Excel).
+  - **Shape:** 35,136 rows = 366 days × 96; columns: `Timestamp` + 24 measurements with units in their names (PM2.5, PM10, NO, NO2, NOx (ppb), NH3, SO2, CO (mg/m³), O3, BTX, AT, RH, WS, WD, RF, TOT-RF, SR, BP, VWS).
+  - **PM2.5:** missing 21.4% (7,509 of 35,136). By month: Jan 1.8%, Mar 51.5%, Sep 42.1%, Nov 7.7%. Mean 144 µg/m³; Nov mean 312.
+  - **Cap:** maximum exactly 998 for PM2.5 and PM10 (T-1 confirmed). PM2.5 ≥ 990: 6 rows; PM10 ≥ 900: 355 rows.
+  - **Hourly inside 15-min:** in 4,202 of 6,321 complete hours, the four 15-min PM2.5 values are identical → aggregate to hourly (T-20).
+  - Timestamps read as IST. Start vs end of period still to verify against the OpenAQ archive.
+- **Crosswalk (B1):** CPCB directory snapshot (vayuayan) → **55/56 stations** given `cpcb_id`, matched by station name with agency mapping IMD→IITM. Lodhi Road pair resolved by coordinates: IMD = `site_109`, IITM = `site_5395`.
+  - Unmatched: Prashant Garden, Khora (UPPCB), not in the snapshot.
+  - **Coordinates replaced by CPCB's** for 5 stations differing > 0.5 km (T-19): North Campus 6.53 km, Pusa DPCC 2.69, Pusa IMD 2.67, Aya Nagar 2.16, Sector-1 Noida 1.16.
+- **Code:** `aagahi backfill-cpcb` (resumable, manifest.csv, `--probe` diagnostic, `--upload` to `aagahi-data/raw/cpcb_15min/`); 34 tests.
+
