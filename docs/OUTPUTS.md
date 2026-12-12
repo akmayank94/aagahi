@@ -179,3 +179,11 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
   - **Coordinates replaced by CPCB's** for 5 stations differing > 0.5 km (T-19): North Campus 6.53 km, Pusa DPCC 2.69, Pusa IMD 2.67, Aya Nagar 2.16, Sector-1 Noida 1.16.
 - **Code:** `aagahi backfill-cpcb` (resumable, manifest.csv, `--probe` diagnostic, `--upload` to `aagahi-data/raw/cpcb_15min/`); 34 tests.
 
+### 3.4 CPCB download route (12 Dec 2026, 10:00–10:30 IST, Mayank's laptop)
+- `file-path` (plain JSON) **works**: site_301, 2024 → `/Raw_data/15Min/2024/site_301_15Min.csv`.
+- **All 6 plain download ways → HTTP 404:** `download-excel-file` (with and without the leading slash), `download-file`, legacy `/dataRepository/download_file`, static `/Raw_data/...`, `/caaqms-common/Raw_data/...`.
+  - Only the website's encrypted `download-excel-fileEnc` remains.
+- **Decision:** drive the public website with Playwright (`aagahi backfill-cpcb-web`) instead of extracting the site's encryption key. A person types the **captcha** once; the script never solves it. 2 s pause per download, 3 s per station.
+- **Selectors** from two codegen recordings: 3 `ng-select` dropdowns with a "Search..." box, `role=option` items, Submit button, row buttons `arrow_downward`.
+  - Website station names differ in spacing from CPCB's own directory ("Sector-125, Noida - UPPCB" vs "Sector - 125, Noida - UPPCB"), so options are matched after normalising.
+

@@ -99,5 +99,34 @@ def backfill_cpcb_cmd(
         typer.echo(f"uploaded to {repo}/raw/cpcb_15min")
 
 
+@app.command("backfill-cpcb-web")
+def backfill_cpcb_web_cmd(
+    years: str = typer.Option("2017-2026", help="Years, e.g. 2017-2026 or 2024"),
+    out: Path = typer.Option(Path("data/cpcb"), help="Local folder for the downloaded files"),
+    station: list[str] = typer.Option(None, help="Only these station ids (repeatable); default: all"),
+    keep_csv: bool = typer.Option(False, help="Also keep the original CSVs (about 3.5 MB each)"),
+    upload: bool = typer.Option(False, "--upload/--no-upload", help="Upload parquet + manifest to aagahi-data"),
+    city: str = "delhi-ncr",
+) -> None:
+    """B1: download CPCB history by driving the public website (you type the captcha once)."""
+    from aagahi.backfill import parse_years
+    from aagahi.backfill_web import run_web_backfill
+    from aagahi.storage import DATA_REPO
+    from aagahi.storage import upload as hf_upload
+
+    cfg = load_city(city)
+    counts = run_web_backfill(cfg, parse_years(years), out, only=station or None, keep_csv=keep_csv, echo=typer.echo)
+    typer.echo(f"done: {counts}")
+    if upload:
+        repo = hf_upload(
+            out,
+            DATA_REPO,
+            f"CPCB 15-min history {years}",
+            path_in_repo="raw/cpcb_15min",
+            allow_patterns=["parquet/**", "manifest.csv"],
+        )
+        typer.echo(f"uploaded to {repo}/raw/cpcb_15min")
+
+
 if __name__ == "__main__":
     app()
