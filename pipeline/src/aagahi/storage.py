@@ -70,3 +70,15 @@ def upload(
     )
     log.info("uploaded %s -> %s", local_dir, repo_id)
     return repo_id
+
+
+def download(repo: str, local_dir: Path, allow_patterns: list[str]) -> Path:
+    """Download part of <namespace>/<repo> (dataset) into local_dir; returns local_dir."""
+    from huggingface_hub import HfApi, snapshot_download
+
+    token = os.environ.get("HF_TOKEN") or None
+    ns = os.environ.get("AAGAHI_HF_NAMESPACE") or HfApi(token=token).whoami()["name"]
+    snapshot_download(
+        f"{ns}/{repo}", repo_type="dataset", local_dir=str(local_dir), allow_patterns=allow_patterns, token=token
+    )
+    return local_dir

@@ -128,5 +128,45 @@ def backfill_cpcb_web_cmd(
         typer.echo(f"uploaded to {repo}/raw/cpcb_15min")
 
 
+@app.command()
+def history(
+    work: Path = typer.Option(Path("build/history"), help="Local working folder"),
+    fetch: bool = typer.Option(True, "--fetch/--no-fetch", help="Download the CPCB archive from HF first"),
+    upload: bool = typer.Option(False, "--upload/--no-upload", help="Upload processed data + report to aagahi-data"),
+) -> None:
+    """B1: hourly data, coverage, timestamp check and baseline scores from the CPCB archive."""
+    import polars as pl
+
+    from aagahi import history as h
+    from aagahi.storage import DATA_REPO, download
+    from aagahi.storage import upload as hf_upload
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    src = work / "src"
+    if fetch:
+        download(DATA_REPO, src, ["raw/cpcb_15min/parquet/**", "raw/openaq/**"])
+    hourly = h.to_hourly(h.load_raw(src / "raw/cpcb_15min/parquet"))
+    clean, counts = h.clean_hourly(hourly)
+    cov = h.coverage(clean)
+    oa_files = sorted((src / "raw/openaq").glob("date=*/*.parquet"))
+    ts = h.timestamp_check(clean, pl.concat([pl.read_parquet(f) for f in oa_files])) if oa_files else []
+    scores = h.score_baselines(clean)
+    report = h.report_markdown(cov, counts, ts, scores, hourly.height)
+
+    out = work / "out"
+    (out / "processed").mkdir(parents=True, exist_ok=True)
+    (out / "reports/b1").mkdir(parents=True, exist_ok=True)
+    hourly.write_parquet(out / "processed/cpcb_hourly_wide.parquet", compression="zstd")
+    clean.write_parquet(out / "processed/cpcb_hourly_clean.parquet", compression="zstd")
+    cov.write_csv(out / "reports/b1/coverage.csv")
+    scores.write_csv(out / "reports/b1/baselines_validation.csv")
+    (out / "reports/b1/timestamp_check.json").write_text(json.dumps(ts, indent=1), encoding="utf-8")
+    (out / "reports/b1/report.md").write_text(report, encoding="utf-8")
+    typer.echo(report)
+    if upload:
+        hf_upload(out, DATA_REPO, "B1 history: hourly CPCB data + report")
+        typer.echo("uploaded processed/ and reports/b1/ to aagahi-data")
+
+
 if __name__ == "__main__":
     app()

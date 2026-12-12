@@ -1,0 +1,39 @@
+name: history
+
+# B1 history job: CPCB 15-min archive (HF) -> hourly clean data, coverage, timestamp check, baseline scores.
+# Manual only; heavy (downloads ~430 MB).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked --no-dev
+      - name: Build hourly data, coverage, timestamp check and baseline scores
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: uv run aagahi history --upload
+      - name: Job summary
+        if: success()
+        run: cat build/history/out/reports/b1/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b1-report-${{ github.run_id }}
+          path: pipeline/build/history/out/reports
+          retention-days: 30
+          if-no-files-found: ignore
