@@ -20,6 +20,9 @@ dependencies = [
 aagahi = "aagahi.cli:app"
 
 [dependency-groups]
+backfill = [
+    "playwright>=1.66.0",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
