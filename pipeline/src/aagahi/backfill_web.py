@@ -106,8 +106,11 @@ def choose(page, index: int, target: str) -> str:
     search = page.get_by_role("textbox", name="Search...").filter(visible=True)
     if search.count():
         search.first.fill(search_term(target))
-    options = page.get_by_role("option")
-    options.first.wait_for(timeout=20000)
+    # Only options inside the open ng-select panel: the page also has a hidden native <select> (43 <option>s,
+    # probably the language picker) that a plain get_by_role("option") finds first (fix 12 Dec 2026).
+    panel = page.locator("ng-dropdown-panel")
+    options = panel.get_by_role("option").filter(visible=True)
+    options.first.wait_for(state="visible", timeout=20000)
     time.sleep(0.5)
     texts = [t.strip() for t in options.all_inner_texts()]
     best = pick_option(texts, target)
@@ -119,7 +122,7 @@ def choose(page, index: int, target: str) -> str:
     if best is None:
         page.keyboard.press("Escape")
         raise LookupError(f"no option like {target!r} (saw {texts[:8]})")
-    page.get_by_role("option", name=best, exact=True).first.click()
+    panel.get_by_role("option", name=best, exact=True).first.click()
     time.sleep(0.8)
     return best
 
