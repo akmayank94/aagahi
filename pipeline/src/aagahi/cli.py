@@ -208,6 +208,8 @@ def cams_history(
     clean = pl.read_parquet(src / "processed/cpcb_hourly_clean.parquet")
     scores = h.score_cams(cams, clean)
     scores.write_csv(out / "reports/b1/cams_validation.csv")
+    fair = h.score_cams_fair(h.add_ratio_correction(h.cams_pairs(cams, clean), cams))
+    fair.write_csv(out / "reports/b1/cams_validation_fair.csv")
     md = [
         "# CAMS raw (as issued) vs CPCB hourly PM2.5, validation winter",
         "",
@@ -220,6 +222,18 @@ def cams_history(
         f"| {r['lead_h']} | {r['op_lead_h']} | {r['n']} | {r['mae']} | {r['bias']} | {r['obs_mean']} | "
         f"{r['cams_mean']} |"
         for r in scores.iter_rows(named=True)
+    ]
+    md += [
+        "",
+        "## Fair comparison (all hours of the day per horizon) + 7-day ratio correction",
+        "",
+        "| lead (h) | n | CAMS raw MAE | raw bias | CAMS x ratio MAE | ratio bias |",
+        "|---|---|---|---|---|---|",
+    ]
+    md += [
+        f"| {r['lead_h']} | {r['n']} | {r['cams_raw_mae']} | {r['cams_raw_bias']} | {r['cams_ratio_mae']} | "
+        f"{r['cams_ratio_bias']} |"
+        for r in fair.iter_rows(named=True)
     ]
     report = "\n".join(md) + "\n"
     (out / "reports/b1/cams_validation.md").write_text(report, encoding="utf-8")

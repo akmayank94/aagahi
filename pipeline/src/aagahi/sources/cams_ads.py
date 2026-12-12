@@ -2,7 +2,7 @@
 
 Same request as smoke test T5 (passed 17 Nov 2026): dataset `cams-global-atmospheric-composition-forecasts`,
 00 UTC run, PM2.5 + PM10, netcdf_zip. Values arrive in kg/m³ (T-14) and are converted to µg/m³ here.
-Lead times run 0..96 h every 3 h so that, after the run's publication delay, 72 h ahead is still covered.
+Lead times run 0..120 h every 3 h so that a 72 h forecast is covered for every issue hour of the day.
 
 Credentials: CDSAPI_URL + CDSAPI_KEY environment variables (GitHub secrets), read by cdsapi itself.
 """
@@ -23,7 +23,7 @@ from aagahi.units import kg_m3_to_ug_m3
 log = logging.getLogger(__name__)
 
 DATASET = "cams-global-atmospheric-composition-forecasts"
-LEADS = list(range(0, 97, 3))
+LEADS = list(range(0, 121, 3))  # to 120 h: a 72 h forecast issued up to 24 h after run + 12 h needs CAMS lead 107
 VARIABLES = {"pm2p5": "cams_pm25", "pm10": "cams_pm10"}
 # Box around Delhi-NCR, wide enough that every station lies inside the 0.4° grid (interpolation, not extrapolation).
 AREA = [29.6, 76.4, 27.8, 78.0]  # N, W, S, E

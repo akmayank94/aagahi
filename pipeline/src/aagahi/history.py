@@ -218,3 +218,71 @@ def score_cams(cams: pl.DataFrame, clean: pl.DataFrame, window=VALIDATION, avail
         )
         .sort("lead_h")
     )
+
+
+RATIO_DAYS = 7
+RATIO_CLIP = (0.5, 4.0)
+
+
+def cams_pairs(cams: pl.DataFrame, clean: pl.DataFrame) -> pl.DataFrame:
+    """CAMS rows joined to the CPCB hour around each CAMS valid time (CAMS :00 UTC <-> CPCB hour from :30)."""
+    obs = clean.filter(pl.col("pollutant") == "pm25").select("station_id", "time_utc", pl.col("value").alias("obs"))
+    return cams.with_columns((pl.col("valid_utc") - pl.duration(minutes=30)).alias("time_utc")).join(
+        obs, on=["station_id", "time_utc"]
+    )
+
+
+def add_ratio_correction(pairs: pl.DataFrame, cams: pl.DataFrame) -> pl.DataFrame:
+    """cams_ratio = CAMS x (station's obs/CAMS ratio over the previous RATIO_DAYS runs, fresh leads 0-21 h).
+
+    Uses only runs r-7..r-1 whose valid times end by r + 21 h - 1 day < r + 9 h, i.e. before a run issued at
+    r + 12 h could be used with a 3 h data delay: no look-ahead. Ratio clipped to RATIO_CLIP.
+    """
+    daily = (
+        pairs.filter(pl.col("lead_h") <= 21)
+        .group_by("station_id", "run_utc")
+        .agg(pl.col("obs").sum().alias("so"), pl.col("cams_pm25").sum().alias("sc"), pl.len().alias("k"))
+        .sort("station_id", "run_utc")
+    )
+    runs = cams.select("station_id", "run_utc").unique().sort("station_id", "run_utc")
+    full = runs.join(daily, on=["station_id", "run_utc"], how="left").fill_null(0)
+    roll = full.with_columns(
+        *[
+            pl.col(c).rolling_sum(RATIO_DAYS, min_samples=1).shift(1).over("station_id").alias(c + "_7")
+            for c in ("so", "sc", "k")
+        ]
+    ).with_columns(
+        pl.when((pl.col("k_7") >= 8) & (pl.col("sc_7") > 0))
+        .then((pl.col("so_7") / pl.col("sc_7")).clip(*RATIO_CLIP))
+        .otherwise(None)
+        .alias("ratio")
+    )
+    return pairs.join(
+        roll.select("station_id", "run_utc", "ratio"), on=["station_id", "run_utc"], how="left"
+    ).with_columns((pl.col("cams_pm25") * pl.col("ratio")).alias("cams_ratio"))
+
+
+def score_cams_fair(
+    pairs: pl.DataFrame, window=VALIDATION, avail_h: int = CAMS_AVAILABLE_AFTER_H, leads=(6, 12, 24, 48, 72)
+) -> pl.DataFrame:
+    """Fair MAE at forecast horizon h for a product issued every hour: pool the CAMS leads that serve horizon h
+    across all issue hours of a run's usable day, i.e. leads h+avail_h .. h+avail_h+21 (3-hourly), so every
+    time of day is included exactly like in the hourly baselines. Only pairs where cams_ratio exists are used,
+    so raw and corrected are scored on the same rows.
+    """
+    d = pl.col("valid_utc").dt.convert_time_zone(IST).dt.date()
+    p = pairs.filter(d.is_between(*window) & pl.col("cams_ratio").is_not_null())
+    rows = []
+    for h in leads:
+        s = p.filter(pl.col("lead_h").is_between(h + avail_h, h + avail_h + 21))
+        rows.append(
+            {
+                "lead_h": h,
+                "n": s.height,
+                "cams_raw_mae": round((s["cams_pm25"] - s["obs"]).abs().mean(), 1) if s.height else None,
+                "cams_raw_bias": round((s["cams_pm25"] - s["obs"]).mean(), 1) if s.height else None,
+                "cams_ratio_mae": round((s["cams_ratio"] - s["obs"]).abs().mean(), 1) if s.height else None,
+                "cams_ratio_bias": round((s["cams_ratio"] - s["obs"]).mean(), 1) if s.height else None,
+            }
+        )
+    return pl.DataFrame(rows)
