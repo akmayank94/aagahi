@@ -279,3 +279,6 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
   - 1 configured station quiet for 24 h: Vasundhara, Ghaziabad (kept; re-checked on the next scan).
   - All 22 added to the config (78 stations). Their CPCB crosswalk (for history) is still to do.
 - **First 78-station hourly run** (run 49122987484, 20:11–20:19 IST): state ok; 78/78 stations matched to sensors; **77 reporting** (Baraut's sensor calls failed after retries); 77 stations with their own 7-day ratio (median 1.21); 33,264 forecast rows. Run time 8 min (retries for Baraut), up from ~3 min.
+- **Live on GitHub Pages** (13 Dec 2026, 20:27 IST, run 49124250978: build + deploy ok): **https://akmayank94.github.io/aagahi/**. Pages switched on by Mayank (Settings → Pages → GitHub Actions).
+  - Vercel project `aagahi` **paused** and set to skip builds (`exit 0`), so it uses nothing from the account. Old URL aagahi-delta.vercel.app no longer serves.
+  - Checked from Claude's side: the page shell loads (title, "Loading the latest forecast…"). The live numbers come from Hugging Face in the visitor's browser, which Claude's session cannot reach → Mayank checks on his phone.
