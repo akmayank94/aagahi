@@ -4,7 +4,7 @@
 
 > **Status: build phase B2 (live pipeline), since 12 Dec 2026.** Every hour the pipeline fetches all 56 stations,
 > weather and CAMS, makes baseline forecasts (persistence and raw CAMS, 72 h) and archives every input as issued.
-> The website (v0.1) and Aagahi's own ML model come next. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Website v0.1: https://aagahi-delta.vercel.app** (baseline forecast, labelled). Aagahi's own ML model comes next. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 >
 > Live data (public): [`mynkey/aagahi-live`](https://huggingface.co/datasets/mynkey/aagahi-live) ·
 > archive: [`mynkey/aagahi-data`](https://huggingface.co/datasets/mynkey/aagahi-data)

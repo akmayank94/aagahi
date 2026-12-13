@@ -246,3 +246,21 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
   - On the validation winter the implied mean factor was ≈ 1.6. This week CAMS is less low (median 1.29).
 - **Forecast rows:** 23,904 (persistence + cams_raw + cams_ratio). Headline = `cams_ratio`. Ratios are archived per run in `cams_ratios/`.
 
+---
+
+## v0.1 website
+
+### 4.1 First deployment (13 Dec 2026, ~18:30 IST)
+- **Code:** `web/`, Next.js 16.5.1 (App Router, Turbopack) + Tailwind 4.3, DM Sans, Breath tokens (D-031). Commit 7b2e810.
+- **Hosting:** Vercel Hobby project `aagahi` (prj_EfgharZ4WX78CVmhFa0yFdUOnQn5), root `web/`, framework nextjs, Node 22.
+  - **Production URL: https://aagahi-delta.vercel.app** (`aagahi.vercel.app` was already taken).
+  - First build ~26 s, READY. Function region set to bom1 (Mumbai) from the next deployment (first one ran in iad1).
+- **Live check of the home page:** real data from `mynkey/aagahi-live`, no late-data banner.
+  - "Most stations: Moderate. Tomorrow: mostly Moderate."
+  - Median station AQI 125; worst Nehru Nagar 276 (Poor); latest reading 2:00 pm IST.
+  - Now: Satisfactory 18, Moderate 24, Poor 13. Tomorrow (Mon 14 Dec): Satisfactory 21, Moderate 34, Poor 1.
+- **Local checks before deploying:** build + type check clean; the home and station pages screenshotted at 390 px and 1280 px with a generated data folder. Fixed blue link colours, a wrapping phone header and tiny chart labels (separate phone/desktop chart).
+  - The map could not be checked locally (tile host not reachable from the workspace) → check on the live site.
+- **Pages:** `/` (city summary, category mix now and tomorrow, search, sort, "station near me"), `/station/[id]` (orb, tomorrow card + 72 h bars, cleanest 2-hour window, next days, profile advice, hourly chart, source note), `/map`, `/about` (method, validation scores, limits, credits).
+  - ISR every 10 min. Late-data banner when the newest reading is > 5 h old or the run is not ok.
+
