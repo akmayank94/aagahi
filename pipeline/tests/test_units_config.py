@@ -18,7 +18,11 @@ def test_delhi_config_loads_and_follows_rules():
     cfg = load_city("delhi-ncr")
     assert cfg.weather_model == "gfs_seamless"
     assert "VIIRS_SNPP" not in cfg.fire_sensors
-    assert len(cfg.stations) == 56
+    assert len(cfg.stations) == 78  # 56 (17 Nov) + 22 found by stations-scan in the NCR box (D-034, 13 Dec)
+    box = cfg.raw["station_area"]
+    assert all(box["south"] <= s.lat <= box["north"] and box["west"] <= s.lon <= box["east"] for s in cfg.stations)
+    assert len({s.id for s in cfg.stations}) == len(cfg.stations)
+    assert len({s.openaq_id for s in cfg.stations}) == len(cfg.stations)
     assert cfg.delay_minutes["openaq_cpcb"] == 170
     assert cfg.horizon_hours == 72
 
