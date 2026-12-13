@@ -731,7 +731,7 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 - The old draft "≥ 15% better than raw CAMS" is dropped: the ratio correction alone already does that, so it would be too easy.
 - M2 (severe days) and M3 (calibration) are frozen after the daily/category baselines are computed (next B1 job).
 
-### D-033 — Stay far inside free plans: static website, data read straight from Hugging Face · PROPOSED 2026-12-13 19:05 IST
+### D-033 — Stay far inside free plans: static website, data read straight from Hugging Face · DECIDED 2026-12-13 19:10 IST (approved by Mayank)
 **Why:** Mayank's Vercel and GitHub accounts must stay free for his other projects. Vercel Hobby limits are per account (1M function invocations, 200k ISR writes, 100 GB transfer a month), and Vercel can pause a whole Hobby account that goes over. Today every Aagahi page is re-rendered on Vercel up to every 10 minutes per page (ISR), and that grows with visitors.
 **Proposal:**
 1. Build the site as plain static files (Next.js static export). The browser reads the small live JSON files directly from Hugging Face (`mynkey/aagahi-live`). No Vercel functions, no ISR.
@@ -740,21 +740,21 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 4. Hugging Face: one commit per hour goes on. A nightly job merges the hourly files into one file per day (already planned) so the file count stays small.
 **Cost to users:** none. Pages load the same; the numbers can be a little fresher, because the browser fetches the newest file itself.
 
-### D-034 — Find your area, not a station; widen the station rule · PROPOSED 2026-12-13 19:05 IST
+### D-034 — Find your area, not a station; widen the station rule · DECIDED 2026-12-13 19:10 IST (approved by Mayank)
 **Found:** Uttam Nagar has no government monitor. The nearest is NSIT Dwarka, about 2.8 km away. Normal users don't know station names, so they think their area is missing. The 25 km circle (D-011) also left out real Delhi monitors just outside it, such as Najafgarh (about 27 km from the centre) and Narela (about 25.5 km).
 **Proposal:**
 1. Search by area: a small list of Delhi-NCR localities (with Hindi names), each mapped to its nearest working monitor and the distance. The page says "Uttam Nagar · nearest monitor NSIT Dwarka, 3 km". "Near me" keeps working with location.
 2. Station rule: every agency monitor (CPCB/DPCC/IMD/IITM/UPPCB/HSPCB) inside the Delhi-NCR box that reported in the last 24 h, not only those within 25 km. Re-checked on the next config refresh; the history download covers the new stations too (the captcha step is Mayank's).
 3. If the nearest monitor is more than 5 km away, the page says so plainly.
 
-### D-035 — Plain answers first, six user groups with their own tone, and everyday Hindi · PROPOSED 2026-12-13 19:05 IST
+### D-035 — Plain answers first, six user groups with their own tone, and everyday Hindi · DECIDED 2026-12-13 19:10 IST (approved by Mayank)
 **Why:** a normal visitor should understand the page in one look, without knowing what AQI or PM2.5 means.
 **Proposal:**
 1. Every page starts with a plain sentence ("Air is bad. Go out only if you need to.") and the best time to go out. Numbers and charts come after.
 2. Six groups, each with its own tone: Everyone, Kids (written for parents), Elders (respectful), Breathing issues (careful), Runners (casual), Outdoor work (practical).
 3. **Hindi:** a one-tap EN / हिंदी switch, remembered in the browser. Everyday spoken Hindi, not formal Hindi ("हवा खराब है", "2 से 4 बजे"). Category words: अच्छी, ठीक, मध्यम, खराब, बहुत खराब, गंभीर. Font: Mukta (one family for both scripts). The URL carries `?lang=hi` so a Hindi link can be shared.
 4. All text lives in two dictionary files (en, hi), so nothing is hard-coded and new languages can be added later.
-5. Design candidates: canvas round 2 (D Straight answer, E Your day, F Air's mood, G Clear meter). Waiting for Mayank's pick.
+5. Design: Mayank will send his own design images. Claude's canvas rounds 1–2 (A–G) are reference only. Rules 1–4 apply whatever the look.
 
 ---
 
@@ -812,3 +812,4 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 | 2026-12-13 17:15 | Mayank approved D-032 (v0.1 headline = CAMS × 7-day station ratio) and the D-006 M1 freeze (beat the best baseline at every horizon; ≥ 10% better than CAMS × ratio at 24 h on the held-out winter). |
 | 2026-12-13 18:35 | v0.1 website deployed on Vercel Hobby: https://aagahi-delta.vercel.app (OUTPUTS §4.1). Headline = CAMS × 7-day ratio, labelled as a baseline (D-032). Function region bom1. |
 | 2026-12-13 19:05 | Mayank checked the live site on his phone: works. He asked for simpler designs, tone per user group, everyday Hindi, and a small footprint on free plans. D-033 (static site on GitHub Pages, data from Hugging Face), D-034 (area search, wider station rule; Uttam Nagar → NSIT Dwarka 2.8 km) and D-035 (plain answers, six groups, Hindi) PROPOSED. |
+| 2026-12-13 19:10 | Mayank approved D-033, D-034, D-035 → DECIDED. He will design the new look himself and send it as images; the canvas directions A–G stay as reference. |
