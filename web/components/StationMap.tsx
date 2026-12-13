@@ -5,13 +5,17 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef } from "react";
 
-import { CAT_STYLE, CATEGORIES } from "@/lib/aqi";
+import { CAT_STYLE, CATEGORIES, type Category } from "@/lib/aqi";
+import { useLang } from "@/lib/i18n/context";
 
 export type MapStation = { id: string; name: string; lat: number; lon: number; aqi: number | null; category: string | null };
 
 const STYLE = "https://tiles.openfreemap.org/styles/positron"; // free, no key (D-023)
 
 export function StationMap({ stations }: { stations: MapStation[] }) {
+  const { t } = useLang();
+  const tRef = useRef(t);
+  tRef.current = t;
   const el = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,10 +86,10 @@ export function StationMap({ stations }: { stations: MapStation[] }) {
         title.style.fontWeight = "700";
         title.textContent = p.name;
         const line = document.createElement("div");
-        line.textContent = p.category === "none" ? "No recent data" : `AQI ${p.label} · ${p.category}`;
+        line.textContent = p.category === "none" ? tRef.current.station.noRecent : `AQI ${p.label} · ${tRef.current.cat[p.category as Category] ?? p.category}`;
         const link = document.createElement("a");
-        link.href = `/station/${p.id}`;
-        link.textContent = "Open forecast →";
+        link.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/station/${p.id}/`;
+        link.textContent = tRef.current.map.open;
         link.style.display = "inline-block";
         link.style.marginTop = "6px";
         box.append(title, line, link);

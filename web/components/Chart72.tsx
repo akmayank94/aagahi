@@ -1,6 +1,9 @@
+"use client";
+
 import { CAT_STYLE, CATEGORIES, PM25_BANDS } from "@/lib/aqi";
 import { istHour } from "@/lib/data";
 import type { Point } from "@/lib/forecast";
+import { useLang } from "@/lib/i18n/context";
 
 const PAD = { l: 40, r: 14, t: 16, b: 30 };
 
@@ -9,36 +12,40 @@ const PAD = { l: 40, r: 14, t: 16, b: 30 };
  * The dashed line marks 250 µg/m³, where the 24-hour average turns Severe (borrowed from direction A).
  */
 export function Chart72(props: { observed: Point[]; forecast: Point[]; nowIso: string }) {
+  const { lang, t } = useLang();
   // Two drawings of the same data: SVG text scales with the picture, so phones get a narrower canvas
   // (readable labels) and wider screens a wider one.
   return (
     <figure className="m-0">
       <div className="md:hidden">
-        <ChartSvg {...props} W={400} H={260} fs={12} />
+        <ChartSvg {...props} W={400} H={260} fs={12} lang={lang} nowLabel={t.chart.now} label={t.chart.label} />
       </div>
       <div className="hidden md:block">
-        <ChartSvg {...props} W={720} H={280} fs={14} />
+        <ChartSvg {...props} W={720} H={280} fs={14} lang={lang} nowLabel={t.chart.now} label={t.chart.label} />
       </div>
       <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <span>
-          <span className="mr-1 inline-block h-0.5 w-4 bg-ink align-middle" /> Measured (last 48 h)
+          <span className="mr-1 inline-block h-0.5 w-4 bg-ink align-middle" /> {t.chart.measured} (48 h)
         </span>
         <span>
-          <span className="mr-1 inline-block h-0.5 w-4 bg-action align-middle" /> Forecast (next 72 h)
+          <span className="mr-1 inline-block h-0.5 w-4 bg-action align-middle" /> {t.chart.forecast} (72 h)
         </span>
-        <span>Hourly PM2.5 in µg/m³ · times in IST</span>
+        <span>PM2.5 · µg/m³</span>
       </figcaption>
     </figure>
   );
 }
 
-function ChartSvg({ observed, forecast, nowIso, W, H, fs }: {
+function ChartSvg({ observed, forecast, nowIso, W, H, fs, lang, nowLabel, label }: {
   observed: Point[];
   forecast: Point[];
   nowIso: string;
   W: number;
   H: number;
   fs: number;
+  lang: "en" | "hi";
+  nowLabel: string;
+  label: string;
 }) {
   const now = new Date(nowIso).getTime();
   const t0 = now - 48 * 3600e3;
@@ -74,7 +81,7 @@ function ChartSvg({ observed, forecast, nowIso, W, H, fs }: {
   } µg/m³; ${last ? Math.round(last.v as number) : "n/a"} µg/m³ at 72 hours.`;
 
   return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={summary}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${label}. ${summary}`}>
         {edges.slice(0, -1).map((lo, i) => {
           const hi = Math.min(edges[i + 1], vmax);
           if (lo >= vmax) return null;
@@ -102,13 +109,13 @@ function ChartSvg({ observed, forecast, nowIso, W, H, fs }: {
           ))}
         <line x1={PAD.l} x2={W - PAD.r} y1={y(250)} y2={y(250)} stroke="#7E1F4E" strokeDasharray="5 4" strokeWidth={1.2} />
         <text x={W - PAD.r - 4} y={y(250) - 5} textAnchor="end" fontSize={fs} fill="#7E1F4E">
-          Severe level (250)
+          {lang === "hi" ? "गंभीर स्तर (250)" : "Severe level (250)"}
         </text>
         {midnights.map((m) => (
           <g key={m}>
             <line x1={x(m)} x2={x(m)} y1={PAD.t} y2={H - PAD.b} stroke="#15202B" strokeOpacity={0.08} />
             <text x={x(m) + 4} y={H - 10} fontSize={fs} fill="#4A5866">
-              {new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric" }).format(
+              {new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric" }).format(
                 new Date(+new Date(m) + 12 * 3600e3),
               )}
             </text>
@@ -116,7 +123,7 @@ function ChartSvg({ observed, forecast, nowIso, W, H, fs }: {
         ))}
         <line x1={x(nowIso)} x2={x(nowIso)} y1={PAD.t} y2={H - PAD.b} stroke="#15202B" strokeWidth={1.5} />
         <text x={x(nowIso) + 4} y={PAD.t + 11} fontSize={fs} fontWeight={700} fill="#15202B">
-          Now
+          {nowLabel}
         </text>
         <path d={path(obs)} fill="none" stroke="#15202B" strokeWidth={2} strokeLinejoin="round" />
         <path d={path(fc)} fill="none" stroke="#1F5FAD" strokeWidth={2.5} strokeLinejoin="round" />

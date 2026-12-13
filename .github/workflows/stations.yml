@@ -1,0 +1,27 @@
+# D-034: list agency monitors in the Delhi-NCR box that are missing from the config. Run by hand; the result
+# is shown on the run page (summary) and kept as an artifact. It never edits the config by itself.
+name: stations-scan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run aagahi stations-scan --out stations_scan.json
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stations-scan
+          path: pipeline/stations_scan.json

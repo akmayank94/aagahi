@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "gen": "node scripts/gen-data.mjs",
+    "predev": "node scripts/gen-data.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/gen-data.mjs",
     "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node scripts/gen-data.mjs && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.1",
+    "@fontsource/mukta": "^5.3.1",
     "maplibre-gl": "6.22.0",
     "next": "16.5.1",
     "react": "19.3.1",
@@ -21,7 +24,8 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=20"

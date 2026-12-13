@@ -15,20 +15,18 @@ export function observedSeries(f: ForecastFile, pollutant: "pm25" | "pm10" = "pm
   return o ? o.time.map((t, i) => ({ t, v: o.value[i] ?? null })) : [];
 }
 
-/** "Probably worse." / "Probably better." / "About the same." comparing tomorrow's category with now. */
-export function trendSentence(now: Category | undefined, next: Category | undefined): string {
-  if (!now || !next) return "";
+/** Compares tomorrow's category with now: "worse", "better" or "same". */
+export function trend(now: Category | undefined, next: Category | undefined): "worse" | "better" | "same" | null {
+  if (!now || !next) return null;
   const d = rank(next) - rank(now);
-  if (d > 0) return "Probably worse.";
-  if (d < 0) return "Probably better.";
-  return "About the same.";
+  return d > 0 ? "worse" : d < 0 ? "better" : "same";
 }
 
 /**
  * Cleanest 2-hour window between 6 am and 9 pm IST in the next 36 hours of the forecast.
- * Returns e.g. { label: "3 pm – 5 pm", day: "today", pm25: 142 }.
+ * Returns the window start (format it with fmtWindow), "today" or "tomorrow", and the mean PM2.5.
  */
-export function bestWindow(series: Point[], nowIso: string): { label: string; day: string; pm25: number } | null {
+export function bestWindow(series: Point[], nowIso: string): { start: string; day: "today" | "tomorrow"; pm25: number } | null {
   const now = new Date(nowIso).getTime();
   const pts = series.filter((p) => {
     const ms = new Date(p.t).getTime() - now;
@@ -45,13 +43,8 @@ export function bestWindow(series: Point[], nowIso: string): { label: string; da
   }
   if (!best) return null;
   const start = pts[best.i].t;
-  const fmt = (iso: string) =>
-    new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hour12: true })
-      .format(new Date(iso))
-      .replace(" ", " ");
-  const end = new Date(new Date(start).getTime() + 2 * 3600e3).toISOString();
   const day = istDate(start) === istDate(nowIso) ? "today" : "tomorrow";
-  return { label: `${fmt(start)} – ${fmt(end)}`, day, pm25: Math.round(best.mean) };
+  return { start, day, pm25: Math.round(best.mean) };
 }
 
 /** 24 bars for the next 72 hours (one per 3 h), height and colour from forecast PM2.5. */

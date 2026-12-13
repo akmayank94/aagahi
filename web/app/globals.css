@@ -5,7 +5,7 @@
 
 /* Breath design tokens (DECISIONS D-031) */
 @theme {
-  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Mukta", system-ui, sans-serif;
   --color-ground: #edf2f5;
   --color-card: #ffffff;
   --color-ink: #15202b;

@@ -1,7 +1,7 @@
 """OpenAQ v3: live hourly PM2.5 / PM10 for the configured agency stations (D-011).
 
 Two steps per run:
-1. One `/v3/locations` call (coordinates + 25 km radius) maps each configured location to its pm25/pm10 sensors.
+1. One `/v3/locations` call over the city's station box (D-034) maps each configured location to its pm25/pm10 sensors.
 2. `/v3/sensors/{id}/hours` for the last `hours_back` hours (7 days + 2 h, for the D-032 ratio), per sensor
    (about 112 calls, rate-limited; one page each).
 
@@ -68,6 +68,11 @@ def parse_hours(payload: dict) -> list[tuple[datetime, float, float | None]]:
     return rows
 
 
+def _bbox(cfg: CityConfig) -> str:
+    b = cfg.raw.get("station_area") or cfg.raw["bbox"]
+    return f"{b['west']},{b['south']},{b['east']},{b['north']}"
+
+
 def fetch_observations(cfg: CityConfig, now: datetime, hours_back: int = 170) -> tuple[pl.DataFrame, dict]:
     """Hourly observations for every configured station. Returns (rows, report)."""
     key = os.environ.get("OPENAQ_API_KEY")
@@ -80,11 +85,7 @@ def fetch_observations(cfg: CityConfig, now: datetime, hours_back: int = 170) ->
         f"{BASE}/locations",
         headers=headers,
         limiter=limiter,
-        params={
-            "coordinates": f"{cfg.raw['centre']['lat']},{cfg.raw['centre']['lon']}",
-            "radius": 25000,
-            "limit": 1000,
-        },
+        params={"bbox": _bbox(cfg), "limit": 1000},
     )
     by_openaq = {s.openaq_id: s for s in cfg.stations if s.openaq_id is not None}
     sensors = sensor_map(locs, set(by_openaq))

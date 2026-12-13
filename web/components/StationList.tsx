@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { CAT_STYLE, type Category } from "@/lib/aqi";
+import { useLang } from "@/lib/i18n/context";
+import { type Area, findAreas, nearestStation } from "@/lib/places";
 
 export type StationCard = {
   id: string;
@@ -18,45 +20,71 @@ export type StationCard = {
   tomorrow: Category | null;
 };
 
-function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
-  const r = Math.PI / 180;
-  const x = (b.lon - a.lon) * r * Math.cos(((a.lat + b.lat) / 2) * r);
-  const y = (b.lat - a.lat) * r;
-  return 6371 * Math.hypot(x, y);
-}
+const FAR_KM = 5;
 
 export function StationList({ stations }: { stations: StationCard[] }) {
+  const { lang, t } = useLang();
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"worst" | "az">("worst");
   const [locMsg, setLocMsg] = useState<string | null>(null);
   const router = useRouter();
 
+  const areaHits = useMemo(() => findAreas(q).slice(0, 3), [q]);
   const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const list = stations.filter((s) => !t || `${s.name} ${s.area}`.toLowerCase().includes(t));
+    const s = q.trim().toLowerCase();
+    const list = stations.filter((x) => !s || `${x.name} ${x.area}`.toLowerCase().includes(s));
     return list.sort((a, b) => (sort === "az" ? a.name.localeCompare(b.name) : (b.aqi ?? -1) - (a.aqi ?? -1)));
   }, [stations, q, sort]);
 
   function nearMe() {
-    if (!navigator.geolocation) return setLocMsg("Location is not available in this browser.");
-    setLocMsg("Finding the nearest station…");
+    if (!navigator.geolocation) return setLocMsg(t.search.locFailed);
+    setLocMsg(t.search.locating);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const me = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-        const best = [...stations].sort((a, b) => km(me, a) - km(me, b))[0];
-        if (km(me, best) > 60) return setLocMsg("You seem to be outside Delhi-NCR. Pick a station below.");
-        router.push(`/station/${best.id}`);
+        const near = nearestStation({ lat: pos.coords.latitude, lon: pos.coords.longitude }, stations);
+        if (!near || near.km > 60) return setLocMsg(t.search.locFailed);
+        router.push(`/station/${near.station.id}/`);
       },
-      () => setLocMsg("Location permission was not given. Pick a station below."),
+      () => setLocMsg(t.search.locFailed),
       { timeout: 10000, maximumAge: 600000 },
     );
   }
+
+  const areaRow = (a: Area) => {
+    const near = nearestStation(a, stations);
+    if (!near) return null;
+    const c = near.station.category ? CAT_STYLE[near.station.category] : null;
+    return (
+      <li key={a.en}>
+        <Link
+          href={`/station/${near.station.id}/`}
+          className="card flex items-center gap-3 border-2 border-action/30 p-3 text-ink no-underline hover:text-ink hover:shadow-md"
+        >
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[15px] font-bold"
+            style={{ background: c?.fill ?? "#D5DDE3", color: c?.text ?? "#4A5866" }}
+          >
+            {near.station.aqi ?? "–"}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">
+              {t.search.areaResult(lang === "hi" ? a.hi : a.en, near.station.name, near.km.toFixed(1))}
+            </span>
+            <span className="block text-xs text-muted">
+              {near.station.category ? t.cat[near.station.category] : t.station.noRecent}
+              {near.km > FAR_KM ? ` · ${t.search.farNote}` : ""}
+            </span>
+          </span>
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <section aria-labelledby="list-h" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="list-h" className="mr-auto text-lg font-bold">
-          All {stations.length} stations
+          {t.search.stationsCount(stations.length)}
         </h2>
         <button
           type="button"
@@ -67,7 +95,7 @@ export function StationList({ stations }: { stations: StationCard[] }) {
             <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
             <circle cx="12" cy="10" r="2.5" />
           </svg>
-          Station near me
+          {t.search.nearMe}
         </button>
       </div>
       {locMsg && (
@@ -77,7 +105,7 @@ export function StationList({ stations }: { stations: StationCard[] }) {
       )}
       <div className="flex flex-wrap gap-2">
         <label className="flex min-h-[44px] flex-1 items-center gap-2 rounded-full bg-white px-4">
-          <span className="sr-only">Search stations</span>
+          <span className="sr-only">{t.search.label}</span>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A5866" strokeWidth="2">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
@@ -85,8 +113,8 @@ export function StationList({ stations }: { stations: StationCard[] }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search: ITO, Noida, Dwarka…"
-            className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#7A8794]"
+            placeholder={t.search.placeholder}
+            className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#6B7884]"
           />
         </label>
         <div className="flex rounded-full bg-white p-1" role="group" aria-label="Sort">
@@ -98,18 +126,19 @@ export function StationList({ stations }: { stations: StationCard[] }) {
               onClick={() => setSort(s)}
               className={`min-h-[36px] rounded-full px-3 text-[13px] font-medium ${sort === s ? "bg-ink text-white" : "text-ink"}`}
             >
-              {s === "worst" ? "Worst first" : "A–Z"}
+              {s === "worst" ? t.search.sortWorst : t.search.sortName}
             </button>
           ))}
         </div>
       </div>
+      {areaHits.length > 0 && <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{areaHits.map(areaRow)}</ul>}
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s) => {
           const c = s.category ? CAT_STYLE[s.category] : null;
           return (
             <li key={s.id}>
               <Link
-                href={`/station/${s.id}`}
+                href={`/station/${s.id}/`}
                 className="card flex items-center gap-3 p-3 text-ink no-underline transition-shadow hover:text-ink hover:shadow-md"
               >
                 <span
@@ -121,8 +150,8 @@ export function StationList({ stations }: { stations: StationCard[] }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium">{s.name}</span>
                   <span className="block truncate text-xs text-muted">
-                    {s.category ?? "No recent data"}
-                    {s.tomorrow ? ` · tomorrow ${s.tomorrow}` : ""}
+                    {s.category ? t.cat[s.category] : t.station.noRecent}
+                    {s.tomorrow ? ` · ${t.search.tomorrow} ${t.cat[s.tomorrow]}` : ""}
                   </span>
                 </span>
               </Link>
@@ -130,7 +159,8 @@ export function StationList({ stations }: { stations: StationCard[] }) {
           );
         })}
       </ul>
-      {shown.length === 0 && <p className="text-sm text-muted">No station matches “{q}”.</p>}
+      {shown.length === 0 && areaHits.length === 0 && <p className="text-sm text-muted">{t.search.noMatch}</p>}
     </section>
   );
 }
+

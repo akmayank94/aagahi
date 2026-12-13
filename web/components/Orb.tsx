@@ -1,4 +1,7 @@
+"use client";
+
 import { CAT_STYLE, type Category } from "@/lib/aqi";
+import { useLang } from "@/lib/i18n/context";
 
 /** The AQI orb (D-031): category colour, number inside; the category word is always shown nearby. */
 export function Orb({ aqi, category, size = 150, caption = "AQI now" }: {
@@ -31,13 +34,14 @@ export function Orb({ aqi, category, size = 150, caption = "AQI now" }: {
 }
 
 export function CategoryChip({ category }: { category: Category }) {
+  const { t } = useLang();
   const s = CAT_STYLE[category];
   return (
     <span
       className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
       style={{ background: s.fill, color: s.text }}
     >
-      {category}
+      {t.cat[category]}
     </span>
   );
 }

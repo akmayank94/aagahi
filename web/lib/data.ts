@@ -1,15 +1,14 @@
 // Reads the files the hourly pipeline publishes to the Hugging Face dataset `mynkey/aagahi-live` (D-016, D-019).
-// Pages are rebuilt at most every 10 minutes (ISR); the pipeline publishes once an hour.
-// For local development set AAGAHI_LOCAL_DATA to a folder that contains latest/*.json.
-
-import { promises as fs } from "node:fs";
-import path from "node:path";
+// D-033: the site is static, so the BROWSER fetches these small JSON files straight from Hugging Face on each
+// visit. No server, no Vercel functions. For local development set NEXT_PUBLIC_AAGAHI_DATA_URL to a local folder
+// served over HTTP that contains latest/*.json.
 
 import type { Category } from "./aqi";
 
 export const DATA_BASE =
-  process.env.AAGAHI_DATA_URL ?? "https://huggingface.co/datasets/mynkey/aagahi-live/resolve/main";
-export const REVALIDATE_S = 600;
+  process.env.NEXT_PUBLIC_AAGAHI_DATA_URL ?? "https://huggingface.co/datasets/mynkey/aagahi-live/resolve/main";
+/** The browser refreshes the data this often while a page stays open (the pipeline publishes hourly). */
+export const REFRESH_MS = 10 * 60 * 1000;
 
 export type DayForecast = {
   date: string;
@@ -63,13 +62,9 @@ export type StatusFile = {
   sources: Record<string, unknown>;
 };
 
-async function getJSON<T>(rel: string): Promise<T | null> {
-  const local = process.env.AAGAHI_LOCAL_DATA;
+export async function getJSON<T>(rel: string): Promise<T | null> {
   try {
-    if (local) {
-      return JSON.parse(await fs.readFile(path.join(local, rel), "utf8")) as T;
-    }
-    const res = await fetch(`${DATA_BASE}/${rel}`, { next: { revalidate: REVALIDATE_S } });
+    const res = await fetch(`${DATA_BASE}/${rel}`, { cache: "no-cache" });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -82,33 +77,7 @@ export const getStations = () => getJSON<StationsFile>("latest/stations.json");
 export const getForecast = (id: string) =>
   /^[a-z0-9-]+$/.test(id) ? getJSON<ForecastFile>(`latest/forecast/${id}.json`) : Promise.resolve(null);
 
-// ---- small display helpers (IST) ----
 const IST = "Asia/Kolkata";
-
-export function fmtTime(iso: string | null | undefined): string {
-  if (!iso) return "–";
-  return new Intl.DateTimeFormat("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit", hour12: true })
-    .format(new Date(iso))
-    .replace(" ", " ");
-}
-
-export function fmtDay(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(`${isoDate}T12:00:00+05:30`),
-  );
-}
-
-export function fmtDateTime(iso: string | null | undefined): string {
-  if (!iso) return "–";
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: IST,
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(iso));
-}
 
 export function istDate(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(new Date(iso)); // YYYY-MM-DD

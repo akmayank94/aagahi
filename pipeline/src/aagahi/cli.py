@@ -245,3 +245,44 @@ def cams_history(
 
 if __name__ == "__main__":
     app()
+
+
+@app.command("stations-scan")
+def stations_scan_cmd(
+    city: str = "delhi-ncr",
+    out: str = typer.Option("stations_scan.json", help="Where to write the full result (JSON)."),
+) -> None:
+    """List agency monitors in the city box that are missing from the config, and configured ones gone quiet (D-034)."""
+    import os
+
+    from aagahi.stations_scan import scan, yaml_line
+
+    cfg = load_city(city)
+    r = scan(cfg)
+    with open(out, "w") as f:
+        json.dump(r, f, indent=2)
+    lines = [
+        "## Station scan (D-034)",
+        f"- OpenAQ locations in the box: {r['openaq_found_in_box']}",
+        f"- Active agency monitors: {r['active']} · configured: {r['configured']}",
+        f"- New (not in config): {len(r['new'])}",
+        f"- Configured but quiet for 24 h: {len(r['inactive'])} {', '.join(r['inactive'])}",
+        "",
+        "| Name | Agency | Lat | Lon | OpenAQ id | Last reading (UTC) |",
+        "|---|---|---|---|---|---|",
+        *[
+            f"| {a['name']} | {a['agency']} | {a['lat']} | {a['lon']} | {a['openaq_id']} | {a['last_utc']} |"
+            for a in r["new"]
+        ],
+        "",
+        "Config lines:",
+        "```yaml",
+        *[yaml_line(a) for a in r["new"]],
+        "```",
+    ]
+    text = "\n".join(lines)
+    typer.echo(text)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as f:
+            f.write(text + "\n")

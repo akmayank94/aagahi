@@ -1,6 +1,7 @@
 # Aagahi city config: Delhi-NCR (D-002, D-025: "a city is a config file").
 # Station list = OpenAQ locations within 25 km of central Delhi that were active in the last 24 h
 # and run by an agency (DPCC/CPCB/IMD/IITM/UPPCB/HSPCB), measured 17 Nov 2026 (OUTPUTS §2.2, T4a2).
+# D-034 (13 Dec 2026): widened to every such monitor inside station_area; `aagahi stations-scan` lists new ones.
 # CPCB crosswalk (B1, 12 Dec 2026): matched by station name (agency-aware) against the CPCB station directory
 # snapshot bundled with vayuayan 0.3.0 (MIT, github.com/saketlab/vayuayan); Lodhi Road pair resolved by coordinates.
 # Where OpenAQ and CPCB coordinates differ by > 0.5 km, CPCB's are used (DATASETS T-19). 55/56 matched.
@@ -10,6 +11,7 @@ display_name: Delhi-NCR
 timezone: Asia/Kolkata
 centre: {lat: 28.6139, lon: 77.2090}
 bbox: {west: 76.8, south: 28.2, east: 77.8, north: 29.2}          # CAMS ADS request area (T5)
+station_area: {west: 76.8, south: 28.2, east: 77.8, north: 29.2}  # D-034: monitors are searched in this box (not a 25 km circle)
 fire_region: {west: 73.8, south: 27.6, east: 77.6, north: 32.6}   # Punjab + Haryana (T4b)
 
 forecast:
