@@ -1,6 +1,14 @@
-# web (build phase B5)
+# web: Aagahi v0.1 website
 
-The Next.js app will live here: Tailwind + shadcn/ui, MapLibre + OpenFreeMap + deck.gl, deployed on Vercel Hobby.
-Design direction: **C · Breath** (DECISIONS D-031). The design tokens and the v1 screen list are in `docs/DECISIONS.md`.
+Next.js 16 (App Router) + Tailwind 4, design direction **C · Breath** (DECISIONS D-031). Reads the hourly files the
+pipeline publishes to the Hugging Face dataset `mynkey/aagahi-live` and rebuilds pages at most every 10 minutes (ISR).
 
-Until B2 there is no live data to show, so this folder is intentionally empty.
+Pages: `/` stations overview · `/station/[id]` forecast · `/map` (MapLibre + OpenFreeMap) · `/about` method and scores.
+
+```bash
+npm install
+npm run dev                                   # reads live data from Hugging Face
+AAGAHI_LOCAL_DATA=/path/to/live npm run dev   # or a local folder with latest/*.json
+```
+
+Deployed on Vercel (root directory `web/`).

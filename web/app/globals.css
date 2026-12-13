@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "@fontsource/dm-sans/400.css";
+@import "@fontsource/dm-sans/500.css";
+@import "@fontsource/dm-sans/700.css";
+
+/* Breath design tokens (DECISIONS D-031) */
+@theme {
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --color-ground: #edf2f5;
+  --color-card: #ffffff;
+  --color-ink: #15202b;
+  --color-muted: #4a5866;
+  --color-action: #1f5fad;
+  --color-action-dark: #174a87;
+  --color-tint: #e3eefb;
+  --color-worse-bg: #fbe3e4;
+  --color-worse-fg: #8e1f26;
+  --color-better-bg: #ddf2e7;
+  --color-better-fg: #1e6141;
+  --radius-card: 24px;
+}
+
+html {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* In the base layer so Tailwind utility classes (e.g. text-ink on a link) can override them. */
+@layer base {
+  a {
+    color: var(--color-action);
+  }
+  a:hover {
+    color: var(--color-action-dark);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-action);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+@layer components {
+  .card {
+    background: var(--color-card);
+    border-radius: var(--radius-card);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.5s ease-out both;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
