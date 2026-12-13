@@ -2,6 +2,8 @@
 
 - `persistence`: the latest valid hourly observation, held flat for 72 hours.
 - `cams_raw`: the CAMS global forecast at the station's coordinates (Open-Meteo interpolation), as fetched now.
+- `cams_ratio`: cams_raw x the station's obs/CAMS ratio over the last 7 days (D-032, the v0.1 headline).
+  Validation winter 2024-25: bias -62 -> -2.5 µg/m³, 24 h MAE 76.2 -> 61.7, best of all baselines (OUTPUTS §3.6).
 
 Both are written to the forecast archive every hour, so they can be scored prospectively later.
 """
@@ -66,10 +68,68 @@ def cams_raw(cams: pl.DataFrame, issued: datetime, horizon: int = 72) -> pl.Data
     )
 
 
-def build_forecasts(obs: pl.DataFrame, cams: pl.DataFrame | None, issued: datetime) -> pl.DataFrame:
+RATIO_HOURS = 168
+RATIO_MIN_PAIRS = 24
+RATIO_CLIP = (0.5, 4.0)
+
+
+def station_ratios(obs: pl.DataFrame, cams: pl.DataFrame, issued: datetime) -> pl.DataFrame:
+    """obs/CAMS ratio per station and pollutant over the last 7 days (D-032).
+
+    CAMS values are at :00 UTC; OpenAQ hours for Indian stations start at :30 UTC (IST hours), so the CAMS value
+    at 18:00 UTC is paired with the hour 17:30-18:30 UTC (same rule as the validation score). A station needs
+    >= 24 pairs; otherwise it gets the median ratio of the other stations (source "city"), or 1.0 ("none").
+    Ratios are clipped to RATIO_CLIP.
+    """
+    since = pl.lit(issued - timedelta(hours=RATIO_HOURS)).cast(UTC_DT)
+    long = cams.unpivot(
+        index=["station_id", "time_utc"], on=["cams_pm25", "cams_pm10"], variable_name="var", value_name="cams"
+    ).with_columns(
+        pl.col("var").str.replace("cams_", "").alias("pollutant"),
+        (pl.col("time_utc") - pl.duration(minutes=30)).alias("time_utc"),
+    )
+    j = (
+        obs.filter(pl.col("time_utc") >= since)
+        .join(long, on=["station_id", "pollutant", "time_utc"])
+        .drop_nulls("cams")
+    )
+    per = j.group_by("station_id", "pollutant").agg(
+        pl.col("value").sum().alias("so"), pl.col("cams").sum().alias("sc"), pl.len().alias("pairs")
+    )
+    per = per.filter((pl.col("pairs") >= RATIO_MIN_PAIRS) & (pl.col("sc") > 0)).with_columns(
+        (pl.col("so") / pl.col("sc")).clip(*RATIO_CLIP).alias("ratio"), pl.lit("station").alias("source")
+    )
+    stations = cams.select("station_id").unique()
+    rows = []
+    for pol in ("pm25", "pm10"):
+        own = per.filter(pl.col("pollutant") == pol).select("station_id", "ratio", "pairs", "source")
+        city = own["ratio"].median() if own.height else None
+        rest = stations.join(own, on="station_id", how="anti").with_columns(
+            pl.lit(city if city is not None else 1.0).alias("ratio"),
+            pl.lit(0, pl.UInt32).alias("pairs"),
+            pl.lit("city" if city is not None else "none").alias("source"),
+        )
+        rows.append(
+            pl.concat([own.with_columns(pl.col("pairs").cast(pl.UInt32)), rest]).with_columns(
+                pl.lit(pol).alias("pollutant")
+            )
+        )
+    return pl.concat(rows).select("station_id", "pollutant", "ratio", "pairs", "source").sort("station_id", "pollutant")
+
+
+def build_forecasts(
+    obs: pl.DataFrame, cams: pl.DataFrame | None, issued: datetime, ratios: pl.DataFrame | None = None
+) -> pl.DataFrame:
     parts = [persistence(obs, issued)] if obs.height else []
     if cams is not None and cams.height:
-        parts.append(cams_raw(cams, issued))
+        raw = cams_raw(cams, issued)
+        parts.append(raw)
+        if ratios is not None and ratios.height:
+            parts.append(
+                raw.join(ratios.select("station_id", "pollutant", "ratio"), on=["station_id", "pollutant"])
+                .with_columns((pl.col("value") * pl.col("ratio")).alias("value"), pl.lit("cams_ratio").alias("model"))
+                .select(raw.columns)
+            )
     if not parts:
         return pl.DataFrame(
             schema={

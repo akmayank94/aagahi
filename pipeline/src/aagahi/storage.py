@@ -5,6 +5,7 @@ Archive layout (one file per hourly run, partitioned by UTC date):
     raw/weather_gfs/date=YYYY-MM-DD/HHMM.parquet
     raw/cams_openmeteo/date=YYYY-MM-DD/HHMM.parquet
     forecast_archive/date=YYYY-MM-DD/HHMM.parquet
+    cams_ratios/date=YYYY-MM-DD/HHMM.parquet   (D-032 station correction factors used this hour)
     runs/date=YYYY-MM-DD/HHMM.json
 """
 
@@ -30,6 +31,7 @@ def archive_paths(issued: datetime) -> dict[str, str]:
         "weather": f"raw/weather_gfs/date={d}/{hm}.parquet",
         "cams": f"raw/cams_openmeteo/date={d}/{hm}.parquet",
         "forecast": f"forecast_archive/date={d}/{hm}.parquet",
+        "ratios": f"cams_ratios/date={d}/{hm}.parquet",
         "run": f"runs/date={d}/{hm}.json",
     }
 

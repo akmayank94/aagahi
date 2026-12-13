@@ -32,7 +32,7 @@ def fake_locations():
 
 
 def fake_hours(sensor_id: int):
-    last = NOW.replace(minute=0) - timedelta(hours=3)  # data arrives ~3 h late
+    last = NOW.replace(minute=30) - timedelta(hours=3)  # data arrives ~3 h late; Indian hours start at :30 UTC
     items = []
     for h in range(24):
         t = last - timedelta(hours=h)
@@ -52,22 +52,23 @@ def fake_hours(sensor_id: int):
     return {"results": items}
 
 
-def fake_openmeteo(variables):
-    start = NOW.replace(hour=0, minute=0) - timedelta(days=1)
-    times = [(start + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(120)]
+def fake_openmeteo(variables, past_days=1):
+    start = NOW.replace(hour=0, minute=0) - timedelta(days=past_days)
+    n = (past_days + 4) * 24
+    times = [(start + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(n)]
     base = {
         "temperature_2m": 18.0,
         "relative_humidity_2m": 70.0,
         "wind_speed_10m": 6.0,
         "shortwave_radiation": 200.0,
-        "pm2_5": 140.0,
+        "pm2_5": 75.0,  # about half of the fake observations (~150): CAMS too low, like the real one
         "pm10": 230.0,
     }
     return [
         {
             "latitude": s.lat,
             "longitude": s.lon,
-            "hourly": {"time": times, **{v: [base[v] + (h % 24) for h in range(120)] for v in variables}},
+            "hourly": {"time": times, **{v: [base[v] + (h % 24) for h in range(n)] for v in variables}},
         }
         for s in CFG.stations
     ]
@@ -81,7 +82,7 @@ def fake_apis(monkeypatch):
         return fake_hours(int(url.split("/sensors/")[1].split("/")[0]))
 
     def om_get(session, url, *, params=None, headers=None, limiter=None):
-        return fake_openmeteo(params["hourly"].split(","))
+        return fake_openmeteo(params["hourly"].split(","), params.get("past_days", 1))
 
     monkeypatch.setenv("OPENAQ_API_KEY", "test")
     monkeypatch.setattr(openaq, "get_json", oa_get)
@@ -93,7 +94,7 @@ def test_full_run_writes_archive_and_live_json(fake_apis, tmp_path):
     status = run_hourly(CFG, tmp_path / "run", do_upload=False, now=NOW)
     assert status["state"] == "ok", status["sources"]
     assert status["observations"]["stations_reporting"] == 3
-    assert status["observations"]["age_minutes"] == 220  # 09:40 now, latest hour starts 06:00
+    assert status["observations"]["age_minutes"] == 190  # 09:40 now, latest hour starts 06:30
 
     data = tmp_path / "run/data"
     for rel in (
@@ -105,7 +106,7 @@ def test_full_run_writes_archive_and_live_json(fake_apis, tmp_path):
     ):
         assert (data / rel).exists(), rel
     fc = pl.read_parquet(data / "forecast_archive/date=2026-12-12/0900.parquet")
-    assert set(fc["model"].unique()) == {"persistence", "cams_raw"}
+    assert set(fc["model"].unique()) == {"persistence", "cams_raw", "cams_ratio"}
     assert fc["lead_h"].min() == 1 and fc["lead_h"].max() == 72
 
     live = tmp_path / "run/live/latest"
@@ -116,7 +117,16 @@ def test_full_run_writes_archive_and_live_json(fake_apis, tmp_path):
     assert first["days"] and first["days"][0]["category"]
     detail = json.loads((live / f"forecast/{first['id']}.json").read_text())
     assert len(detail["hours"]["time"]) == 72 and len(detail["hours"]["cams_raw_pm25"]) == 72
-    assert "persistence_pm25" in detail["hours"]
+    assert "persistence_pm25" in detail["hours"] and "cams_ratio_pm25" in detail["hours"]
+    assert detail["headline_model"] == "cams_ratio"
+    assert len({len(v) for v in detail["hours"].values()}) == 1  # every series on the same time axis
+    # D-032: the 3 stations with data get their own factor (obs ~150 vs CAMS ~75-98 -> about 1.6-1.8),
+    # stations without observations get the city median
+    corr = first["cams_correction"]["pm25"]
+    assert corr["source"] == "station" and 1.4 < corr["factor"] < 2.1
+    assert stations[-1]["cams_correction"]["pm25"]["source"] == "city"
+    assert status["sources"]["cams_ratio"]["stations_own_ratio"] == 3
+    assert (data / "cams_ratios/date=2026-12-12/0900.parquet").exists()
     assert len(detail["observed"]["pm25"]["value"]) == 24
     # stations without OpenAQ data still get the CAMS forecast
     assert stations[-1]["now"] == {} and stations[-1]["days"]

@@ -77,7 +77,7 @@ def fetch_cams(cfg: CityConfig) -> pl.DataFrame:
         "hourly": ",".join(CAMS_VARS),
         "domains": "cams_global",  # pinned: never let the API switch to a regional model
         "timezone": "GMT",
-        "past_days": 1,
+        "past_days": 7,  # D-032: 7 days of CAMS to compare with observations
         "forecast_days": 4,
     }
     payload = get_json(make_session(), AIR_URL, params=params)

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import polars as pl
 
-from aagahi.baselines import build_forecasts, issue_hour
+from aagahi.baselines import build_forecasts, issue_hour, station_ratios
 from aagahi.config import CityConfig
 from aagahi.contracts import CAMS, OBS, WEATHER, clean_observations, validate
 from aagahi.publish import build_payloads, write_payloads
@@ -59,14 +59,25 @@ def run_hourly(cfg: CityConfig, out: Path, do_upload: bool, now: datetime | None
     weather = _step("weather", report, lambda: validate(openmeteo.fetch_weather(cfg), WEATHER))
     cams = _step("cams", report, lambda: validate(openmeteo.fetch_cams(cfg), CAMS))
 
-    fc = build_forecasts(obs, cams, issued)
+    ratios = station_ratios(obs, cams, issued) if (cams is not None and obs.height) else None
+    if ratios is not None:
+        r25 = ratios.filter(pl.col("pollutant") == "pm25")
+        report["cams_ratio"] = {
+            "pm25_median": round(r25["ratio"].median(), 2),
+            "pm25_min": round(r25["ratio"].min(), 2),
+            "pm25_max": round(r25["ratio"].max(), 2),
+            "stations_own_ratio": int((r25["source"] == "station").sum()),
+        }
+    fc = build_forecasts(obs, cams, issued, ratios)
     report["forecast_rows"] = fc.height
 
     if out.exists():
         shutil.rmtree(out)
     data_dir, live_dir = out / "data", out / "live"
-    write_archive({"obs": obs_raw, "weather": weather, "cams": cams, "forecast": fc}, issued, data_dir)
-    payloads = build_payloads(cfg, obs, fc, issued, now, report)
+    write_archive(
+        {"obs": obs_raw, "weather": weather, "cams": cams, "forecast": fc, "ratios": ratios}, issued, data_dir
+    )
+    payloads = build_payloads(cfg, obs, fc, issued, now, report, ratios)
     write_payloads(payloads, live_dir)
     status = payloads["latest/status.json"]
     status["run"] = {

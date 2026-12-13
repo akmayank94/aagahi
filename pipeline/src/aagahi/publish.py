@@ -8,7 +8,7 @@ latest/forecast/<id>.json  hourly detail for one station: observed last 26 h + 7
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
@@ -18,8 +18,11 @@ from aagahi.aqi import aqi_from
 from aagahi.baselines import daily_aqi, latest_obs, observed_24h
 from aagahi.config import CityConfig
 
-HEADLINE_MODEL = "cams_raw"
-HEADLINE_LABEL = "Baseline forecast: CAMS global model at your station. Aagahi's own model is in training."
+HEADLINE_MODEL = "cams_ratio"  # D-032
+HEADLINE_LABEL = (
+    "Baseline forecast: the CAMS global model, adjusted to this station's readings over the last 7 days. "
+    "Aagahi's own model is in training."
+)
 
 
 def iso(t: datetime | None) -> str | None:
@@ -32,10 +35,22 @@ def _r(x: float | None, nd: int = 1) -> float | None:
     return None if x is None else round(float(x), nd)
 
 
+OBSERVED_HOURS_PUBLISHED = 48
+
+
 def build_payloads(
-    cfg: CityConfig, obs: pl.DataFrame, fc: pl.DataFrame, issued: datetime, now: datetime, report: dict
+    cfg: CityConfig,
+    obs: pl.DataFrame,
+    fc: pl.DataFrame,
+    issued: datetime,
+    now: datetime,
+    report: dict,
+    ratios: pl.DataFrame | None = None,
 ) -> dict[str, dict]:
     """Return {relative path: JSON-able dict}."""
+    ratio_by = (
+        {(r["station_id"], r["pollutant"]): r for r in ratios.iter_rows(named=True)} if ratios is not None else {}
+    )
     latest = {(r["station_id"], r["pollutant"]): r for r in latest_obs(obs).iter_rows(named=True)} if obs.height else {}
     o24 = {(r["station_id"], r["pollutant"]): r["mean_24h"] for r in observed_24h(obs, issued).iter_rows(named=True)}
     days = daily_aqi(fc, HEADLINE_MODEL, issued) if fc.height else pl.DataFrame()
@@ -77,15 +92,27 @@ def build_payloads(
                 "lon": s.lon,
                 "now": now_block,
                 "days": days_by.get(s.id, []),
+                "cams_correction": {
+                    p: {"factor": round(ratio_by[(s.id, p)]["ratio"], 2), "source": ratio_by[(s.id, p)]["source"]}
+                    for p in ("pm25", "pm10")
+                    if (s.id, p) in ratio_by
+                },
             }
         )
 
         f = fc.filter(pl.col("station_id") == s.id)
-        hours = {}
-        for (model, pol), g in f.sort("valid_time").group_by("model", "pollutant", maintain_order=True):
-            hours.setdefault("time", [iso(t) for t in g["valid_time"]]) if model == HEADLINE_MODEL else None
-            hours[f"{model}_{pol}"] = [_r(v) for v in g["value"]]
-        o = obs.filter(pl.col("station_id") == s.id).sort("time_utc")
+        hours: dict = {}
+        if f.height:  # one shared time axis; a series without a value at some hour gets null there
+            wide = (
+                f.with_columns((pl.col("model") + "_" + pl.col("pollutant")).alias("series"))
+                .pivot(on="series", index="valid_time", values="value")
+                .sort("valid_time")
+            )
+            hours["time"] = [iso(t) for t in wide["valid_time"]]
+            for c in sorted(c for c in wide.columns if c != "valid_time"):
+                hours[c] = [_r(v) for v in wide[c]]
+        since = pl.lit(issued - timedelta(hours=OBSERVED_HOURS_PUBLISHED)).cast(pl.Datetime("us", "UTC"))
+        o = obs.filter((pl.col("station_id") == s.id) & (pl.col("time_utc") >= since)).sort("time_utc")
         observed = {
             p: {"time": [iso(t) for t in g["time_utc"]], "value": [_r(v) for v in g["value"]]}
             for (p,), g in o.group_by("pollutant", maintain_order=True)

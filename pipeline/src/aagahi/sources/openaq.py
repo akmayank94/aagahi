@@ -2,7 +2,8 @@
 
 Two steps per run:
 1. One `/v3/locations` call (coordinates + 25 km radius) maps each configured location to its pm25/pm10 sensors.
-2. `/v3/sensors/{id}/hours` for the last `hours_back` hours, per sensor (about 112 calls, rate-limited).
+2. `/v3/sensors/{id}/hours` for the last `hours_back` hours (7 days + 2 h, for the D-032 ratio), per sensor
+   (about 112 calls, rate-limited; one page each).
 
 Each row keeps the hour start (UTC) and the fetch time, so the real arrival delay can be measured (D-028, M7).
 """
@@ -67,7 +68,7 @@ def parse_hours(payload: dict) -> list[tuple[datetime, float, float | None]]:
     return rows
 
 
-def fetch_observations(cfg: CityConfig, now: datetime, hours_back: int = 26) -> tuple[pl.DataFrame, dict]:
+def fetch_observations(cfg: CityConfig, now: datetime, hours_back: int = 170) -> tuple[pl.DataFrame, dict]:
     """Hourly observations for every configured station. Returns (rows, report)."""
     key = os.environ.get("OPENAQ_API_KEY")
     if not key:
@@ -100,7 +101,7 @@ def fetch_observations(cfg: CityConfig, now: datetime, hours_back: int = 26) -> 
                     f"{BASE}/sensors/{sensor_id}/hours",
                     headers=headers,
                     limiter=limiter,
-                    params={"datetime_from": start.isoformat(), "datetime_to": now.isoformat(), "limit": 100},
+                    params={"datetime_from": start.isoformat(), "datetime_to": now.isoformat(), "limit": 1000},
                 )
             except SourceError as e:
                 failures.append(f"{station.id}/{pollutant}: {e}"[:200])
