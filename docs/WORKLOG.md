@@ -12,7 +12,7 @@ Updated at the start and end of every session.
 | Sat 12 Dec 2026 | 00:19 – 02:40 | Recap; Hugging Face repos + GitHub secrets; **B2 live pipeline**, first hourly run 00:51; **cron-job.org hourly trigger 01:47**; VS Code + uv set up on laptop (28 tests pass); CPCB DevTools capture started |
 | Sat 12 Dec 2026 | 09:48 – 11:30 | CPCB encrypted site analysed; plain routes dead → Playwright website downloader; station crosswalk 55/56; **487 CPCB station-years downloaded (laptop) and uploaded (431 MB)**; B1 history job: hourly data, coverage, baselines |
 | Sun 13 Dec 2026 | 00:05 – 01:20 | CAMS forecasts as issued (Copernicus) scored on the validation winter; raw CAMS −40% bias; CAMS × 7-day ratio best baseline; D-032 + D-006 (M1) proposed |
-| Sun 13 Dec 2026 | 17:10 – | Status check; this work log started |
+| Sun 13 Dec 2026 | 17:10 – 17:45 | Status check; work log started; **D-032 and D-006 (M1) approved** (17:15); corrected CAMS live in the hourly job (first run 16:30 UTC-issued, all 56 stations own factor, median 1.29) |
 
 ## Running clocks (things that finish on their own)
 

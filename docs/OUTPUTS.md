@@ -239,3 +239,10 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
 - **Raw CAMS is worse than "latest reading" up to 48 h.**
 - **Caveat:** CAMS rows are 3-hourly valid times with a ratio available (n ≈ 42–43 k per horizon); the simple baselines use every hour. Same winter, different but overlapping samples. B3 re-scores everything on one common sample.
 
+### 3.7 D-032 live: first hourly run with CAMS × 7-day ratio (13 Dec 2026, 16:30 IST · run 49105732066, commit 950bd51)
+- **State ok:** 56/56 stations reporting, data age 198 min.
+- **OpenAQ window now 170 h:** 16,729 hourly values kept. **Stuck rule removed 71 hours**; no range or filler problems.
+- **Correction factors (PM2.5, obs/CAMS over the last 7 days):** median **1.29**, range 0.79–1.99. **All 56 stations** have their own ratio (no city fallback needed).
+  - On the validation winter the implied mean factor was ≈ 1.6. This week CAMS is less low (median 1.29).
+- **Forecast rows:** 23,904 (persistence + cams_raw + cams_ratio). Headline = `cams_ratio`. Ratios are archived per run in `cams_ratios/`.
+
