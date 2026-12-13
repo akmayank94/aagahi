@@ -15,6 +15,7 @@ Updated at the start and end of every session.
 | Sun 13 Dec 2026 | 17:10 – 18:40 | Status check; work log started; **D-032 and D-006 (M1) approved** (17:15); corrected CAMS live in the hourly job (all 56 stations own factor, median 1.29); **v0.1 website built and deployed: https://aagahi-delta.vercel.app** |
 | Sun 13 Dec 2026 | 18:18 – 19:15 | Design round 1 (A Sky, B Field notes, C Instrument; Mayank leaned to C) and round 2 (D Straight answer, E Your day, F Air's mood, G Clear meter), each in English and everyday Hindi: https://claude.ai/artifact/VkqNMxygtzMvyHBuBQJoGF. Live site checked on Mayank's phone: OK. D-033/034/035 PROPOSED (free-plan footprint, area search + stations, Hindi + tone). Mayank approved D-033/034/035 (19:10). **Next: Mayank sends his own design images** |
 | Sun 13 Dec 2026 | 19:33 – 19:50 | Mayank sent 8 Gemini design images. Round 3 on the canvas: 1 Ledger, 2 Dusk, 3 Halo (phone + laptop each, EN/हिं, 5 groups, real 56-station map, likely-range band). Fixed facts from the images (NAQI scale, no fake "updated 4 min ago", no NO₂). **Waiting for Mayank's pick** |
+| Sun 13 Dec 2026 | 19:59 – 20:25 | Mayank picked **Ledger** (with a real map) and asked to build the decisions first. **D-033/034/035 built:** static site + Pages workflow, Hindi + six groups, area search; station scan found **22 more monitors → 78 stations**; first 78-station run ok. **Mayank: switch on GitHub Pages** (Settings → Pages → Source: GitHub Actions). Next: Ledger redesign + documentation pages |
 
 ## Running clocks (things that finish on their own)
 

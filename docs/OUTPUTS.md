@@ -264,3 +264,18 @@ No measurements. Phases 0–1 are decisions and research only (DECISIONS.md §0)
 - **Pages:** `/` (city summary, category mix now and tomorrow, search, sort, "station near me"), `/station/[id]` (orb, tomorrow card + 72 h bars, cleanest 2-hour window, next days, profile advice, hourly chart, source note), `/map`, `/about` (method, validation scores, limits, credits).
   - ISR every 10 min. Late-data banner when the newest reading is > 5 h old or the run is not ok.
 
+
+### 4.2 D-033/034/035 built (13 Dec 2026, 20:00–20:25 IST · commits b5c1a1e, 3ee37e0)
+- **D-033 static site:** `next build` with `output: "export"` → 61 static pages before the new stations (now 83: 78 stations + home, map, about, 404). No server code; the browser fetches `latest/*.json` from Hugging Face and refreshes every 10 min.
+  - Built under `/aagahi` (GitHub Pages path) and checked locally with sample data: home, station and search pages load in English and Hindi with no page errors.
+  - `pages.yml`: build **passes** on GitHub Actions; deploy waits for Pages to be switched on in the repo settings (the Pages settings API is blocked from Claude's session).
+- **D-035 Hindi + groups:** two dictionaries (en, hi) checked by the TypeScript compiler to have the same keys; advice table 6 groups × 6 categories × 2 languages (72 entries, each a headline + 2 tips). Language from `?lang=hi` or the visitor's last choice. Hindi font: Mukta (self-hosted).
+  - Not yet translated: the long "How it works" page (it shows a Hindi notice); it is replaced by the documentation pages in the redesign.
+- **D-034 area search:** `configs/delhi-ncr-areas.csv`, 110 localities with English and Hindi names (hand-entered centre points, about ±1 km). Check: "उत्तम" → Uttam Nagar → NSIT Dwarka, 2.9 km.
+- **D-034 station scan** (`aagahi stations-scan`, run 49122776515, 20:09 IST): OpenAQ box 76.8–77.8 E, 28.2–29.2 N → 134 locations, **77 active agency monitors**, 56 configured → **22 new**:
+  - Delhi: Najafgarh, Narela, NSUT Jaffarpur (DPCC);
+  - Haryana: Vikas Sadan + Sector-51 Gurugram, Sector-2 IMT Manesar, Amity Panchgaon (IITM), Sector 11 + New Industrial Town Faridabad, Nathu Colony Ballabgarh, Arya Nagar Bahadurgarh, Murthal Sonipat;
+  - UP: Sanjay Nagar + Govindpuram Ghaziabad, Knowledge Park III Greater Noida, 4 in Meerut, Hapur, Baghpat, Baraut.
+  - 1 configured station quiet for 24 h: Vasundhara, Ghaziabad (kept; re-checked on the next scan).
+  - All 22 added to the config (78 stations). Their CPCB crosswalk (for history) is still to do.
+- **First 78-station hourly run** (run 49122987484, 20:11–20:19 IST): state ok; 78/78 stations matched to sensors; **77 reporting** (Baraut's sensor calls failed after retries); 77 stations with their own 7-day ratio (median 1.21); 33,264 forecast rows. Run time 8 min (retries for Baraut), up from ~3 min.

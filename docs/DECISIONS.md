@@ -731,7 +731,7 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 - The old draft "≥ 15% better than raw CAMS" is dropped: the ratio correction alone already does that, so it would be too easy.
 - M2 (severe days) and M3 (calibration) are frozen after the daily/category baselines are computed (next B1 job).
 
-### D-033 — Stay far inside free plans: static website, data read straight from Hugging Face · DECIDED 2026-12-13 19:10 IST (approved by Mayank)
+### D-033 — Stay far inside free plans: static website, data read straight from Hugging Face · DECIDED 2026-12-13 19:10 IST (approved by Mayank) · BUILT 2026-12-13 (site static; GitHub Pages deploy waits for Pages to be switched on)
 **Why:** Mayank's Vercel and GitHub accounts must stay free for his other projects. Vercel Hobby limits are per account (1M function invocations, 200k ISR writes, 100 GB transfer a month), and Vercel can pause a whole Hobby account that goes over. Today every Aagahi page is re-rendered on Vercel up to every 10 minutes per page (ISR), and that grows with visitors.
 **Proposal:**
 1. Build the site as plain static files (Next.js static export). The browser reads the small live JSON files directly from Hugging Face (`mynkey/aagahi-live`). No Vercel functions, no ISR.
@@ -740,14 +740,14 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 4. Hugging Face: one commit per hour goes on. A nightly job merges the hourly files into one file per day (already planned) so the file count stays small.
 **Cost to users:** none. Pages load the same; the numbers can be a little fresher, because the browser fetches the newest file itself.
 
-### D-034 — Find your area, not a station; widen the station rule · DECIDED 2026-12-13 19:10 IST (approved by Mayank)
+### D-034 — Find your area, not a station; widen the station rule · DECIDED 2026-12-13 19:10 IST (approved by Mayank) · BUILT 2026-12-13 (110 areas; scan added 22 monitors → 78)
 **Found:** Uttam Nagar has no government monitor. The nearest is NSIT Dwarka, about 2.8 km away. Normal users don't know station names, so they think their area is missing. The 25 km circle (D-011) also left out real Delhi monitors just outside it, such as Najafgarh (about 27 km from the centre) and Narela (about 25.5 km).
 **Proposal:**
 1. Search by area: a small list of Delhi-NCR localities (with Hindi names), each mapped to its nearest working monitor and the distance. The page says "Uttam Nagar · nearest monitor NSIT Dwarka, 3 km". "Near me" keeps working with location.
 2. Station rule: every agency monitor (CPCB/DPCC/IMD/IITM/UPPCB/HSPCB) inside the Delhi-NCR box that reported in the last 24 h, not only those within 25 km. Re-checked on the next config refresh; the history download covers the new stations too (the captcha step is Mayank's).
 3. If the nearest monitor is more than 5 km away, the page says so plainly.
 
-### D-035 — Plain answers first, six user groups with their own tone, and everyday Hindi · DECIDED 2026-12-13 19:10 IST (approved by Mayank)
+### D-035 — Plain answers first, six user groups with their own tone, and everyday Hindi · DECIDED 2026-12-13 19:10 IST (approved by Mayank) · BUILT 2026-12-13 (all pages except the long How-it-works text)
 **Why:** a normal visitor should understand the page in one look, without knowing what AQI or PM2.5 means.
 **Proposal:**
 1. Every page starts with a plain sentence ("Air is bad. Go out only if you need to.") and the best time to go out. Numbers and charts come after.
@@ -813,3 +813,4 @@ Reference artboard: Design canvas "Air-quality forecast app — 3 visual directi
 | 2026-12-13 18:35 | v0.1 website deployed on Vercel Hobby: https://aagahi-delta.vercel.app (OUTPUTS §4.1). Headline = CAMS × 7-day ratio, labelled as a baseline (D-032). Function region bom1. |
 | 2026-12-13 19:05 | Mayank checked the live site on his phone: works. He asked for simpler designs, tone per user group, everyday Hindi, and a small footprint on free plans. D-033 (static site on GitHub Pages, data from Hugging Face), D-034 (area search, wider station rule; Uttam Nagar → NSIT Dwarka 2.8 km) and D-035 (plain answers, six groups, Hindi) PROPOSED. |
 | 2026-12-13 19:10 | Mayank approved D-033, D-034, D-035 → DECIDED. He will design the new look himself and send it as images; the canvas directions A–G stay as reference. |
+| 2026-12-13 20:25 | D-033/034/035 built (OUTPUTS §4.2). Station scan over the NCR box found 22 more agency monitors (Najafgarh, Narela, Gurugram, Faridabad, Ghaziabad, Meerut…) → config now 78 stations; first 78-station run ok (77 reporting). Hourly OpenAQ lookup now uses the box, not a 25 km circle. Mayank chose design direction **1 · Ledger** with a real map. |
